@@ -25,3 +25,132 @@
   outline: 2px solid #f09d6e;
   outline-offset: 1px;
 }
+
+/* —— 愿望二：选课队列按钮（绿色小圆「+」）—— */
+.myrating-queue-btn {
+  margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #16a34a;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.myrating-queue-btn:hover {
+  background: #15803d;
+}
+
+.myrating-queue-btn-added {
+  background: #94a3b8;
+}
+.myrating-queue-btn-added:hover {
+  background: #64748b;
+}
+
+/* —— 模态弹窗 —— */
+.myrating-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2147483646;
+}
+
+.myrating-modal {
+  width: min(440px, 92vw);
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  padding: 20px 22px;
+  font-size: 14px;
+  color: #134e4a;
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+.myrating-modal-title {
+  font-size: 16px;
+  font-weight: bold;
+  margin-bottom: 12px;
+  color: #0f766e;
+}
+
+.myrating-modal-body {
+  line-height: 1.7;
+  color: #1f2937;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.myrating-modal-footer {
+  margin-top: 18px;
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.myrating-modal-btn {
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.myrating-modal-btn-primary {
+  background: #0d9488;
+  color: #fff;
+}
+.myrating-modal-btn-primary:hover { background: #0f766e; }
+
+.myrating-modal-btn-default {
+  background: #fff;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+.myrating-modal-btn-default:hover { background: #f1f5f9; }
+
+.myrating-modal-btn-danger {
+  background: #fff;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+.myrating-modal-btn-danger:hover { background: #fef2f2; }
+
+/* —— 轻提示 toast —— */
+.myrating-toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: #134e4a;
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  z-index: 2147483647;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+.myrating-toast-show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.myrating-toast-success { background: #15803d; }
+.myrating-toast-info { background: #134e4a; }

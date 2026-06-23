@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "SUFE 选课页上财锐评跳转助手",
-  "description": "在上财选课系统教师姓名旁注入锐评跳转按钮，快速查看教师评价。",
-  "version": "0.1.0",
-  "permissions": [],
+  "name": "SUFE 选课助手 · 锐评 + 一键选课",
+  "description": "上财选课系统增强：教师姓名旁锐评跳转、课程一键加入队列（含时间冲突换课）、悬浮抢课台自动监听余量抢/换课。",
+  "version": "0.4.0",
+  "permissions": ["storage"],
   "host_permissions": [
     "https://eams.sufe.edu.cn/*",
     "https://*.sufe.edu.cn/eams/*"
@@ -15,12 +15,21 @@
         "https://*.sufe.edu.cn/eams/*"
       ],
       "js": [
+        "src/core/session.js",
+        "src/core/eams_api.js",
+        "src/core/course_extract.js",
+        "src/core/schedule.js",
+        "src/core/queue.js",
+        "src/core/runner.js",
+        "src/ui/dialog.js",
+        "src/ui/inject_buttons.js",
+        "src/ui/panel.js",
         "src/name_extract.js",
         "src/open_rating.js",
         "src/observer.js",
         "src/content.js"
       ],
-      "css": ["src/styles.css"],
+      "css": ["src/styles.css", "src/ui/panel.css"],
       "run_at": "document_idle"
     }
   ]

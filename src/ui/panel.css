@@ -1,0 +1,348 @@
+/* 抢课台 · 悬浮调度面板（Phase 2）。所有类名前缀 myrating-panel-，并在根节点重置
+   继承样式，避免与 eams 页面互相污染。 */
+
+.myrating-panel,
+.myrating-panel *,
+.myrating-launcher,
+.myrating-launcher * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.myrating-panel {
+  position: fixed;
+  top: 96px;
+  right: 24px;
+  width: 340px;
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #d7e5e2;
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(15, 42, 46, 0.22);
+  z-index: 2147483600;
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #0f2a2e;
+  overflow: hidden;
+}
+
+/* monospace 数据栈：lessonId / 余量 / 时间戳 */
+.myrating-mono {
+  font-family: ui-monospace, "Cascadia Code", "Consolas", "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* —— 头部（深色，兼拖拽手柄）—— */
+.myrating-panel-head {
+  background: #0f2a2e;
+  color: #eafaf6;
+  padding: 12px 14px;
+  cursor: grab;
+  user-select: none;
+}
+.myrating-panel-head:active { cursor: grabbing; }
+
+.myrating-panel-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.myrating-panel-brand {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.myrating-panel-profile {
+  margin-left: auto;
+  font-size: 11px;
+  color: #79b8ad;
+}
+
+.myrating-panel-collapse {
+  border: none;
+  background: transparent;
+  color: #cdeae3;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.myrating-panel-collapse:hover { background: rgba(255, 255, 255, 0.12); }
+
+.myrating-panel-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #9fd3c9;
+}
+
+.myrating-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0d9488;
+  flex: none;
+}
+.myrating-state-running .myrating-status-dot { background: #d97706; }
+.myrating-state-stopped .myrating-status-dot { background: #e11d48; }
+.myrating-state-done .myrating-status-dot { background: #22c55e; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .myrating-state-running .myrating-status-dot {
+    animation: myrating-pulse 1.1s ease-in-out infinite;
+  }
+}
+@keyframes myrating-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.55); }
+  50% { box-shadow: 0 0 0 5px rgba(217, 119, 6, 0); }
+}
+
+/* —— 队列列表 —— */
+.myrating-panel-list {
+  list-style: none;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 56px;
+  background: #ffffff;
+}
+
+.myrating-panel-empty {
+  padding: 26px 16px;
+  text-align: center;
+  color: #5b7b78;
+  font-size: 12px;
+}
+
+.myrating-queue-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid #eef4f2;
+}
+.myrating-queue-row:nth-child(even) { background: #f7fbfa; }
+
+/* 信号栏：左侧色条编码任务状态 —— 本面板的标志元素 */
+.myrating-rail {
+  width: 4px;
+  align-self: stretch;
+  border-radius: 0 3px 3px 0;
+  background: #0d9488;
+  flex: none;
+}
+.myrating-row-running .myrating-rail { background: #d97706; }
+.myrating-row-done .myrating-rail { background: #22c55e; }
+.myrating-row-full .myrating-rail,
+.myrating-row-failed .myrating-rail { background: #e11d48; }
+
+.myrating-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.myrating-row-line1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.myrating-type-badge {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #d1fae5;
+  color: #0f766e;
+}
+.myrating-type-swap { background: #fef3c7; color: #b45309; }
+
+.myrating-row-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.myrating-row-line2 {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #5b7b78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.myrating-seat {
+  flex: none;
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: #f1f7f6;
+  color: #0f2a2e;
+  border: 1px solid #d7e5e2;
+}
+.myrating-seat-open { background: #ecfdf5; color: #15803d; border-color: #a7f3d0; }
+.myrating-seat-full { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+
+.myrating-row-remove {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.myrating-row-remove:hover { background: #fef2f2; color: #e11d48; }
+
+/* —— 控制区 —— */
+.myrating-panel-controls {
+  display: flex;
+  gap: 8px;
+  padding: 11px 12px;
+  border-top: 1px solid #e3eeeb;
+  background: #fbfdfc;
+}
+
+.myrating-ctl {
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  font-family: inherit;
+}
+.myrating-ctl-primary { background: #0d9488; color: #fff; flex: 1 1 auto; }
+.myrating-ctl-primary:hover { background: #0f766e; }
+.myrating-ctl-stop { background: #e11d48; color: #fff; flex: 1 1 auto; }
+.myrating-ctl-stop:hover { background: #be123c; }
+.myrating-ctl-ghost { background: #fff; color: #0f2a2e; border-color: #cbd9d6; }
+.myrating-ctl-ghost:hover { background: #f1f7f6; }
+.myrating-ctl[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* —— 日志 —— */
+.myrating-panel-log {
+  border-top: 1px solid #e3eeeb;
+  background: #0f2a2e;
+  color: #b7d8d0;
+  font-size: 11px;
+  line-height: 1.6;
+  padding: 8px 12px;
+  max-height: 132px;
+  overflow-y: auto;
+}
+.myrating-log-line { white-space: pre-wrap; word-break: break-word; }
+.myrating-log-time { color: #5f8a82; margin-right: 6px; }
+.myrating-log-success { color: #6ee7b7; }
+.myrating-log-warn { color: #fcd34d; }
+.myrating-log-error { color: #fda4af; }
+
+/* —— 折叠后的启动器 —— */
+.myrating-launcher {
+  position: fixed;
+  top: 96px;
+  right: 24px;
+  z-index: 2147483600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #0f2a2e;
+  color: #eafaf6;
+  padding: 9px 14px;
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(15, 42, 46, 0.28);
+  cursor: pointer;
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  user-select: none;
+}
+.myrating-launcher-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #0d9488;
+}
+.myrating-launcher-count {
+  background: #0d9488;
+  color: #fff;
+  border-radius: 999px;
+  min-width: 20px;
+  text-align: center;
+  padding: 1px 6px;
+  font-size: 12px;
+}
+
+/* —— 开发者模式 —— */
+.myrating-dev-trigger {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid #5f8a82;
+  background: transparent;
+  opacity: 0.22;
+  cursor: pointer;
+  flex: none;
+  margin-right: 2px;
+}
+.myrating-dev-trigger:hover {
+  opacity: 0.9;
+  background: #0d9488;
+  border-color: #0d9488;
+}
+
+.myrating-panel-dev {
+  border-top: 1px solid #1c3a3e;
+  background: #0b2024;
+  padding: 9px 12px;
+  max-height: 156px;
+  overflow-y: auto;
+}
+.myrating-dev-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: #79b8ad;
+  margin-bottom: 6px;
+}
+.myrating-dev-poll { color: #5f8a82; }
+.myrating-dev-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.myrating-dev-table td {
+  padding: 2px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.myrating-dev-name {
+  color: #eafaf6;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.myrating-dev-id { color: #5f8a82; }
+.myrating-dev-seat { text-align: right; }
+.myrating-dev-open { color: #6ee7b7; }
+.myrating-dev-full { color: #fda4af; }
+.myrating-dev-empty {
+  color: #5f8a82;
+  text-align: center;
+  padding: 8px;
+}
+
+.myrating-hidden { display: none !important; }

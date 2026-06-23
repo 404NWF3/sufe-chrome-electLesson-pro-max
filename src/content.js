@@ -14,10 +14,25 @@
     if (!isAllowedPage()) return;
 
     scanAndInject(document);
+    injectCourseButtons(document);
+    mountPanel();
 
     global.MYRatingObserver.createObserver(function () {
       scanAndInject(document);
+      injectCourseButtons(document);
     });
+  }
+
+  // 挂载抢课台悬浮面板（Phase 2）；模块缺失时静默跳过。
+  function mountPanel() {
+    if (global.MYRatingPanel) global.MYRatingPanel.mount();
+  }
+
+  // 注入「+选课队列」按钮（愿望二）；模块缺失时静默跳过，不影响教师锐评注入。
+  function injectCourseButtons(root) {
+    if (global.MYRatingInjectButtons) {
+      global.MYRatingInjectButtons.injectCourseButtons(root);
+    }
   }
 
   function isAllowedPage() {

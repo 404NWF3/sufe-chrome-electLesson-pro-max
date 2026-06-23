@@ -91,6 +91,8 @@
     return Array.prototype.filter.call(nodes, function (el) {
       if (!el || !el.textContent) return false;
       if (el.closest(".myrating-control")) return false;
+      // 选课列表行（tr#lessonNNN）的教师/课程锐评由 inject_buttons 统一处理，避免重复注入。
+      if (el.closest && el.closest('tr[id^="lesson"]')) return false;
       var text = el.textContent.trim();
       if (!text || text.length > 64) return false;
 
