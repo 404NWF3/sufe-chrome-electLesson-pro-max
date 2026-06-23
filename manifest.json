@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "SUFE 选课页上财锐评跳转助手",
+  "description": "在上财选课系统教师姓名旁注入锐评跳转按钮，快速查看教师评价。",
+  "version": "0.1.0",
+  "permissions": [],
+  "host_permissions": [
+    "https://eams.sufe.edu.cn/*",
+    "https://*.sufe.edu.cn/eams/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://eams.sufe.edu.cn/*",
+        "https://*.sufe.edu.cn/eams/*"
+      ],
+      "js": [
+        "src/name_extract.js",
+        "src/open_rating.js",
+        "src/observer.js",
+        "src/content.js"
+      ],
+      "css": ["src/styles.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

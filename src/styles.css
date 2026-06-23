@@ -1,0 +1,27 @@
+.myrating-control {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.myrating-btn {
+  border: 1px solid #c7642f;
+  background: #fff5ee;
+  color: #8b2f00;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.myrating-btn:hover {
+  background: #ffe7d9;
+}
+
+.myrating-btn:focus {
+  outline: 2px solid #f09d6e;
+  outline-offset: 1px;
+}
