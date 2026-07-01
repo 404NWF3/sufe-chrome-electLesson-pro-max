@@ -22,6 +22,7 @@
         "src/core/queue.js",
         "src/core/runner.js",
         "src/ui/dialog.js",
+        "src/ui/search.js",
         "src/ui/inject_buttons.js",
         "src/ui/panel.js",
         "src/name_extract.js",

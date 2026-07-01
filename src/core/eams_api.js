@@ -12,22 +12,107 @@
     return BASE + "/stdElectCourse!" + name + ".action";
   }
 
-  // 解析响应里的 var lessonJSONs = [...]; —— JS 字面量，需转成合法 JSON。
-  // 相比 main.py 的「先替换单引号再给所有 key 加引号」，这里只给紧跟 { 或 , 的
-  // 裸 key 加引号，避免误伤字符串内的冒号（如 "11:00"）。
+  // 解析响应里的 var lessonJSONs = [...]; —— 页面 CSP 禁止 unsafe-eval，不能用
+  // new Function/eval；正则把单引号/裸 key 转 JSON 又会被字符串内的 " { , : 等字符误伤
+  // （实测 'An Introduction to \"The Analects\"' 这类嵌套引号会让 JSON.parse 在
+  // position 29164 报错）。这里用自写的状态机 tokenizer 逐字符扫描 JS 字面量，
+  // 正确处理单/双引号字符串与转义，直接产出原生对象，既不触发 CSP 又不惧特殊字符。
   function parseLessonJSONs(text) {
-    var match = text.match(/var\s+lessonJSONs\s*=\s*(\[[\s\S]*?\]);/);
+    var match = text.match(/var\s+lessonJSONs\s*=\s*(\[[\s\S]*?\])\s*;/);
     if (!match) {
       throw new Error("未找到课程数据 lessonJSONs（Cookie 失效或 profileId 错误？）");
     }
-    var jsonStr = match[1];
-    // 单引号字符串 → 双引号字符串
-    jsonStr = jsonStr.replace(/'((?:[^'\\]|\\.)*)'/g, function (_, c) {
-      return '"' + c.replace(/"/g, '\\"') + '"';
-    });
-    // 紧跟 { 或 , 的裸 key 加引号：{id: → {"id":
-    jsonStr = jsonStr.replace(/([{,]\s*)([A-Za-z_$][\w$]*)\s*:/g, '$1"$2":');
-    return JSON.parse(jsonStr);
+    return parseJsLiteral(match[1]);
+  }
+
+  // JS 字面量 tokenizer：支持对象/数组/字符串(单/双引号+转义)/数字/bool/null。
+  function parseJsLiteral(s) {
+    var i = 0, n = s.length;
+
+    function err(msg) {
+      throw new Error("课程数据解析失败：" + msg + " @pos " + i +
+        " near: " + s.substr(Math.max(0, i - 20), 40));
+    }
+    function skipWs() { while (i < n && /\s/.test(s[i])) i += 1; }
+    function parseValue() {
+      skipWs();
+      var c = s[i];
+      if (c === "{") return parseObj();
+      if (c === "[") return parseArr();
+      if (c === '"' || c === "'") return parseStr(c);
+      if (c === "t" || c === "f") return parseBool();
+      if (c === "n") return parseNull();
+      if (c === "-" || c === "+" || (c >= "0" && c <= "9")) return parseNum();
+      err("Unexpected char '" + c + "'");
+    }
+    function parseArr() {
+      i += 1; var arr = []; skipWs();
+      if (s[i] === "]") { i += 1; return arr; }
+      while (true) {
+        arr.push(parseValue());
+        skipWs();
+        if (s[i] === ",") { i += 1; continue; }
+        if (s[i] === "]") { i += 1; return arr; }
+        err("expected , or ]");
+      }
+    }
+    function parseObj() {
+      i += 1; var obj = {}; skipWs();
+      if (s[i] === "}") { i += 1; return obj; }
+      while (true) {
+        skipWs();
+        var key;
+        if (s[i] === '"' || s[i] === "'") key = parseStr(s[i]);
+        else { key = ""; while (i < n && /[A-Za-z0-9_$]/.test(s[i])) key += s[i++]; }
+        skipWs();
+        if (s[i] !== ":") err("expected : after key '" + key + "'");
+        i += 1;
+        obj[key] = parseValue();
+        skipWs();
+        if (s[i] === ",") { i += 1; continue; }
+        if (s[i] === "}") { i += 1; return obj; }
+        err("expected , or }");
+      }
+    }
+    function parseStr(quote) {
+      i += 1; var out = "";
+      while (i < n) {
+        var c = s[i++];
+        if (c === quote) return out;
+        if (c === "\\") {
+          var next = s[i++];
+          if (next === "n") out += "\n";
+          else if (next === "t") out += "\t";
+          else if (next === "r") out += "\r";
+          else if (next === "\\") out += "\\";
+          else if (next === "'") out += "'";
+          else if (next === '"') out += '"';
+          else if (next === "/") out += "/";
+          else if (next === "u") {
+            out += String.fromCharCode(parseInt(s.substr(i, 4), 16));
+            i += 4;
+          } else out += next;
+        } else out += c;
+      }
+      err("unterminated string");
+    }
+    function parseBool() {
+      if (s.substr(i, 4) === "true") { i += 4; return true; }
+      if (s.substr(i, 5) === "false") { i += 5; return false; }
+      err("bad bool");
+    }
+    function parseNull() {
+      if (s.substr(i, 4) === "null") { i += 4; return null; }
+      err("bad null");
+    }
+    function parseNum() {
+      var start = i;
+      if (s[i] === "-" || s[i] === "+") i += 1;
+      while (i < n && /[\d.eE+\-]/.test(s[i])) i += 1;
+      return Number(s.substring(start, i));
+    }
+
+    return parseValue();
   }
 
   function normalizeLesson(lesson) {
@@ -44,10 +129,13 @@
     }
     return {
       id: String(lesson.id == null ? "" : lesson.id),
+      no: lesson.no || "",
+      code: lesson.code || "",
       name: lesson.name || "",
       teachers: lesson.teachers || "",
       credits: lesson.credits,
       type: lesson.courseTypeName || "",
+      campusName: lesson.campusName || "",
       schedules: schedules
     };
   }

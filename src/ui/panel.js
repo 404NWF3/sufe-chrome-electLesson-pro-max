@@ -64,6 +64,12 @@
         '<span class="myrating-status-text">就绪</span>' +
       '</div>';
 
+    var tabs = document.createElement("div");
+    tabs.className = "myrating-panel-tabs";
+    tabs.innerHTML =
+      '<button type="button" class="myrating-tab myrating-tab-active" data-tab="queue">选课队列</button>' +
+      '<button type="button" class="myrating-tab" data-tab="search">查课</button>';
+
     var list = document.createElement("ul");
     list.className = "myrating-panel-list";
 
@@ -82,17 +88,32 @@
       '<span class="myrating-dev-poll myrating-mono">#0</span></div>' +
       '<table class="myrating-dev-table"><tbody></tbody></table>';
 
+    // 队列区：包裹列表 + 控制区 + 开发者控制台，便于和「查课」区互斥切换。
+    var queueSection = document.createElement("div");
+    queueSection.className = "myrating-panel-section";
+    queueSection.appendChild(list);
+    queueSection.appendChild(controls);
+    queueSection.appendChild(devConsole);
+
+    // 查课区：由 MYRatingSearch 负责内部构建（搜索框 + 结果列表）。
+    var searchSection = document.createElement("div");
+    searchSection.className = "myrating-panel-section myrating-hidden";
+    if (global.MYRatingSearch) global.MYRatingSearch.mount(searchSection);
+
     var logBox = document.createElement("div");
     logBox.className = "myrating-panel-log";
 
     p.appendChild(head);
-    p.appendChild(list);
-    p.appendChild(controls);
-    p.appendChild(devConsole);
+    p.appendChild(tabs);
+    p.appendChild(queueSection);
+    p.appendChild(searchSection);
     p.appendChild(logBox);
 
     els.panel = p;
     els.head = head;
+    els.tabs = tabs;
+    els.queueSection = queueSection;
+    els.searchSection = searchSection;
     els.list = list;
     els.statusDot = head.querySelector(".myrating-status-dot");
     els.statusText = head.querySelector(".myrating-status-text");
@@ -108,8 +129,28 @@
       .addEventListener("click", function () { setCollapsed(true); });
     head.querySelector(".myrating-dev-trigger")
       .addEventListener("click", requestDevMode);
+    tabs.addEventListener("click", onTabClick);
     controls.addEventListener("click", onControlClick);
     enableDrag(head, p);
+  }
+
+  /* —— 标签页切换 —— */
+  function onTabClick(e) {
+    var btn = e.target.closest("[data-tab]");
+    if (!btn) return;
+    switchTab(btn.getAttribute("data-tab"));
+  }
+
+  function switchTab(name) {
+    var isSearch = name === "search";
+    els.tabs.querySelectorAll(".myrating-tab").forEach(function (t) {
+      t.classList.toggle("myrating-tab-active", t.getAttribute("data-tab") === name);
+    });
+    els.queueSection.classList.toggle("myrating-hidden", isSearch);
+    els.searchSection.classList.toggle("myrating-hidden", !isSearch);
+    if (isSearch && global.MYRatingSearch && global.MYRatingSearch.focusInput) {
+      global.MYRatingSearch.focusInput();
+    }
   }
 
   /* —— 渲染队列 —— */

@@ -346,3 +346,166 @@
 }
 
 .myrating-hidden { display: none !important; }
+
+/* —— 标签页区段容器（队列区 / 查课区共用，互斥切换）—— */
+.myrating-panel-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* —— 标签页（选课队列 / 查课）—— */
+.myrating-panel-tabs {
+  display: flex;
+  background: #0f2a2e;
+  padding: 0 8px;
+  gap: 4px;
+}
+.myrating-tab {
+  flex: 1 1 0;
+  border: none;
+  background: transparent;
+  color: #79b8ad;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 9px 6px;
+  cursor: pointer;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-family: inherit;
+}
+.myrating-tab:hover { color: #cdeae3; }
+.myrating-tab-active {
+  color: #eafaf6;
+  border-bottom-color: #0d9488;
+}
+
+/* —— 查课区 —— */
+.myrating-search-bar {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #eef4f2;
+  background: #fbfdfc;
+}
+.myrating-search-input {
+  flex: 1 1 auto;
+  border: 1px solid #cbd9d6;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-family: inherit;
+  color: #0f2a2e;
+  min-width: 0;
+}
+.myrating-search-input:focus {
+  outline: 2px solid #0d9488;
+  outline-offset: 0;
+  border-color: #0d9488;
+}
+.myrating-search-btn {
+  flex: none;
+  border: none;
+  border-radius: 8px;
+  background: #0d9488;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.myrating-search-btn:hover { background: #0f766e; }
+.myrating-search-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+
+.myrating-search-status {
+  padding: 6px 12px;
+  font-size: 11px;
+  color: #5b7b78;
+  background: #ffffff;
+  border-bottom: 1px solid #eef4f2;
+}
+.myrating-search-status-error { color: #be123c; }
+
+.myrating-search-list {
+  list-style: none;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 80px;
+  max-height: 52vh;
+  background: #ffffff;
+}
+.myrating-search-empty {
+  padding: 22px 16px;
+  text-align: center;
+  color: #5b7b78;
+  font-size: 12px;
+}
+
+.myrating-search-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #eef4f2;
+}
+.myrating-search-row:nth-child(even) { background: #f7fbfa; }
+
+.myrating-search-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.myrating-search-line1 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.myrating-search-name {
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.myrating-search-cred {
+  flex: none;
+  font-size: 11px;
+  color: #0f766e;
+  background: #d1fae5;
+  border-radius: 6px;
+  padding: 0 5px;
+}
+.myrating-search-line2 {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #5b7b78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.myrating-search-line3 {
+  margin-top: 1px;
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.myrating-search-add {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: #16a34a;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.myrating-search-add:hover { background: #15803d; }
+.myrating-search-added { background: #94a3b8; }
+.myrating-search-added:hover { background: #64748b; }
