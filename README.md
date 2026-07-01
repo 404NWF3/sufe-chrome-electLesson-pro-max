@@ -5,8 +5,12 @@ Chrome 插件：在上财选课系统页面的教师姓名旁注入“锐评”�
 ## 安装方式
 
 ### 压缩包
-1. 下载dist/sufe-myrating-helper-v0.1.0.zip
-2. 解压
+1. 在 release 中下载最新版本的插件压缩包或者 crx 文件
+2. 在浏览器中加载插件：
+
+```
+安装：Chrome → chrome://extensions/ → 开发者模式 → 加载已解压的扩展程序（或直接拖入 zip 也可解压后加载）。
+```
 
 ### 使用git
 

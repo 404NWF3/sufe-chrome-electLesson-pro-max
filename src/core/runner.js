@@ -8,8 +8,8 @@
   //       且同一门课设冷却，避免重复抢换课。换课同样遵守「仅有空位才提交」，
   //       绝不为抢不到的课白退旧课。
 
-  var POLL_INTERVAL_MS = 100;     // 余量轮询间隔（激进高频；查询安全，不触发风控）
-  var POLL_JITTER_MS = 50;        // 抖动，避免完全规律的请求
+  var POLL_INTERVAL_MS = 5000;     // 余量轮询间隔（激进高频；查询安全，不触发风控）
+  var POLL_JITTER_MS = 500;        // 抖动，避免完全规律的请求
   var OPERATE_COOLDOWN_MS = 3000; // 同一门课两次「提交操作」之间的最小间隔（防风控）
   var MAX_CONSECUTIVE_ERRORS = 5; // 连续查询失败上限，超过则停止（多半登录失效）
 
