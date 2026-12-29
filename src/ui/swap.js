@@ -28,10 +28,17 @@
 
   // 课表通常只有名称和节次，即使唯一匹配也只用于推荐，绝不代填退选 ID。
   function matchesSlot(lesson, hit) {
-    var name = hit.name.replace(/[（(](必修|选修|限选|任选|公选)[)）]\s*$/, "").trim();
-    return lesson.name === name && lesson.schedules.some(function (s) {
+    return lesson.name === hit.name && lesson.schedules.some(function (s) {
       return s.weekday === hit.weekday && s.startUnit != null && s.startUnit <= hit.unit && s.endUnit >= hit.unit;
     });
+  }
+
+  function showConflict(body, conflict) {
+    var notice = document.createElement("div");
+    notice.className = "myrating-swap-conflict";
+    notice.innerHTML = icon("swap") + "<div><strong>与已选课程时间重叠</strong><span></span></div>";
+    notice.querySelector("span").textContent = S.formatConflicts(conflict);
+    body.appendChild(notice);
   }
 
   function makeField(body, withdraw) {
@@ -66,25 +73,41 @@
   function open(seed, rowConflict) {
     seed = seed || {};
     var runner = global.MYRatingRunner;
-    if (runner.isRunning() || runner.isSubmitting()) {
-      D.toast("请先停止抢课，等已发出的请求结束后再设置换课。");
+    var profileId = global.MYRatingSession.getProfileId();
+    var existing = Q.list().find(function (t) { return t.electId === seed.electId; });
+    var blocked = "";
+    if (!profileId) blocked = "请进入具体的选课轮次后设置换课。";
+    else if (existing && existing.status === "已完成") blocked = "此任务已完成，请先核对课表。";
+    else if (runner.isSubmitting()) blocked = "请求正在提交，请等回执返回后再设置换课。";
+    if (blocked || runner.isRunning()) {
+      var reason = blocked || "请先停止抢课，再设置换课。";
+      if (!rowConflict) { D.toast(reason); return; }
+      var actions = [{ text: "关闭", value: null }];
+      if (!blocked) actions.push({ text: "停止抢课并换课", value: true, variant: "primary" });
+      D.confirm({
+        title: "上课时间冲突",
+        message: "「" + (seed.electName || seed.electId) + "」与以下课程冲突\n" +
+          S.formatConflicts(rowConflict) + "\n\n" + reason,
+        buttons: actions
+      }).then(function (stop) {
+        if (!stop) return;
+        runner.stop();
+        open(seed, rowConflict);
+      });
       return;
     }
-    var profileId = global.MYRatingSession.getProfileId();
-    if (!profileId) { D.toast("请进入具体的选课轮次后设置换课。"); return; }
-    var existing = Q.list().find(function (t) { return t.electId === seed.electId; });
-    if (existing && existing.status === "已完成") { D.toast("此任务已完成，请先核对课表。"); return; }
     var editing = existing && existing.type === "swap";
     var draft = null;
 
     D.confirm({
-      title: editing ? "编辑换课" : "添加换课",
+      title: rowConflict ? "上课时间冲突 · 换课" : editing ? "编辑换课" : "添加换课",
       buttons: [
         { text: "取消", value: null },
         { text: existing ? "保存换课" : "加入队列", value: true, variant: "primary" }
       ],
       setup: function (body, submit) {
         body.closest("dialog").classList.add("myrating-swap-dialog");
+        if (rowConflict) showConflict(body, rowConflict);
         var elect = makeField(body, false);
         var withdraw = makeField(body, true);
         var notice = document.createElement("div");
@@ -103,6 +126,7 @@
         if (seed.electId) {
           elect.input.value = seed.electId;
           elect.input.parentElement.hidden = true;
+          elect.details.textContent = describe(seed.electId, seed.electName, seed.electTeacher);
         }
         if (editing && existing.profileId === profileId) withdraw.input.value = existing.withdrawId || "";
         (seed.electId ? withdraw : elect).input.autofocus = true;
@@ -130,7 +154,7 @@
             if (numeric && (preset || (!matches.length && /^\d{4,8}$/.test(kw)))) {
               selected = { id: kw, manual: true, name: field === elect && seed.electId === kw ? seed.electName : "" };
             } else if (matches.length) {
-              field.details.textContent = (kw ? "选择教学班" : "按课表推荐，请核对班次") +
+              field.details.textContent = (kw ? "选择教学班" : rowConflict ? "与冲突时段匹配，请选择已选班次" : "按课表推荐，请核对班次") +
                 (matches.length > 8 ? " · 显示前 8 项，可缩小范围" : "");
               matches.slice(0, 8).forEach(function (lesson) {
                 var option = document.createElement("button");
@@ -159,14 +183,16 @@
           var conflict = rowConflict || S.findConflicts(S.expandSchedules(target && target.schedules), occupied);
           var candidates = suggestions.filter(function (l) {
             return (!target || l.id !== target.id) &&
-              (!conflict.hasConflict || conflict.hits.some(function (hit) { return matchesSlot(l, hit); }));
+              (!conflict.hasConflict || conflict.hits.every(function (hit) { return matchesSlot(l, hit); }));
           });
           var old = resolve(withdraw, candidates);
           var error = "";
           var hint = "加入队列只保存设置。启动后，目标课有余量时才会提交换课。";
-          if (conflict.hasConflict) hint = "课表时间冲突 · " + conflict.conflictNames.join("、") + "，请核对要退的教学班。";
+          if (conflict.hasConflict && !rowConflict) hint = "课表时间冲突 · " + conflict.conflictNames.join("、") + "，请核对要退的教学班。";
+          if (rowConflict && !candidates.length && !old) hint = "请对照已选课表，搜索冲突课程或填写其教学班 ID。";
           if (existing && existing.status === "待核对") hint = "上次结果未确认。请核对教务课表，保存后可重新启动。";
           if (target && !existing && Q.has(target.id)) error = "目标课已在队列，请从队列内编辑换课。";
+          if (conflict.conflictNames.length > 1) error = "与多门已选课程冲突，一次只能换出一门。请先调整课表。";
           if (target && old && !error) {
             var pair = {
               type: "swap", profileId: profileId,
@@ -174,7 +200,8 @@
               withdrawId: old.id, withdrawName: old.name, withdrawTeacher: old.teachers
             };
             error = Q.problem(pair);
-            if (!error && conflict.hasConflict && !old.manual && candidates.length &&
+            if (!error && conflict.hasConflict && !old.manual &&
+                conflict.conflictNames[0] !== "已选课程" && old.schedules.length &&
                 !conflict.hits.every(function (h) { return matchesSlot(old, h); })) {
               error = "退选该教学班仍有时间冲突，请核对课表和班次。";
             }

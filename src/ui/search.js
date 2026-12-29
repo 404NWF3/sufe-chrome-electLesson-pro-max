@@ -160,7 +160,7 @@
       var occupied = S.getOccupiedSlots(document);
       var conflict = S.findConflicts(slots, occupied);
       if (conflict.hasConflict) {
-        if (D) D.showConflict(lesson.name || lesson.id, conflict, lesson.id);
+        global.MYRatingSwap.open({ electId: lesson.id, electName: lesson.name }, conflict);
         return;
       }
     }

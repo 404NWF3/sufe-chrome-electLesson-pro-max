@@ -9,6 +9,8 @@
     if (!queueBound) {
       queueBound = true;
       global.MYRatingQueue.onChange(function () { refreshButtons(document); });
+      // 选课列表会被原站分页、筛选重建。用一次捕获监听，在行内 onclick 之前判断。
+      document.addEventListener("click", onElectAction, true);
       document.addEventListener("scroll", hideTip, true);
       window.addEventListener("resize", hideTip);
       document.addEventListener("keydown", function (event) {
@@ -18,10 +20,28 @@
 
     if (tooltipTarget && !tooltipTarget.isConnected) hideTip();
     decorateFilters(root);
+    var occupied = global.MYRatingSchedule.getOccupiedSlots(root);
     global.MYRatingCourseExtract.extractAll(root).forEach(function (course) {
-      injectCourseActions(course, root);
+      injectCourseActions(course, root, occupied);
       injectTeacherRating(course.teacherCellEl);
     });
+  }
+
+  function onElectAction(event) {
+    if (event.defaultPrevented) return;
+    var course = global.MYRatingCourseExtract.getElectAction(event.target);
+    if (!course) return;
+    // 点击时重新读课表，避免沿用刚选课或退课之前的图标状态。
+    var conflict = global.MYRatingSchedule.checkRowConflict(course.rowEl, document);
+    if (!conflict.hasConflict) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    hideTip();
+    openSwap(course, conflict);
+  }
+
+  function openSwap(course, conflict) {
+    global.MYRatingSwap.open({ electId: course.lessonId, electName: course.courseName }, conflict);
   }
 
   // Keep the site's original element, event handlers, form submission and Enter shortcut.
@@ -61,13 +81,22 @@
     });
   }
 
-  function injectCourseActions(course, root) {
+  function injectCourseActions(course, root, occupied) {
     var link = course.nameLinkEl;
     if (!link) return;
     var cell = link.closest("td") || link.parentElement;
     var group = cell.querySelector(":scope > .myrating-course-actions");
     var key = course.lessonId + "|" + course.courseName;
-    if (group && group.dataset.course === key) return;
+    var conflict = global.MYRatingSchedule.checkRowConflict(course.rowEl, root, occupied);
+    var conflictLabel = conflict.conflictNames.join("、");
+    if (group && group.dataset.course === key) {
+      var current = group.querySelector(".myrating-queue-btn");
+      if (current && current.dataset.conflict !== conflictLabel) {
+        current.dataset.conflict = conflictLabel;
+        reflectState(current);
+      }
+      return;
+    }
     if (group) group.remove();
 
     cell.classList.add("myrating-course-cell");
@@ -85,6 +114,7 @@
     btn.className = "myrating-queue-btn";
     btn.dataset.lessonId = course.lessonId;
     btn.dataset.courseName = course.courseName || course.lessonId;
+    btn.dataset.conflict = conflictLabel;
     reflectState(btn);
     addTip(btn);
     btn.addEventListener("click", function (e) {
@@ -215,11 +245,17 @@
 
   function reflectState(btn) {
     var added = global.MYRatingQueue.has(btn.dataset.lessonId);
-    if (btn.getAttribute("aria-pressed") === String(added)) return;
+    var swap = !added && !!btn.dataset.conflict;
+    var action = added ? "从队列移除" : swap ? "设置换课 · 与「" + btn.dataset.conflict + "」时间冲突" : "加入选课队列";
+    var tip = action + " · " + btn.dataset.courseName;
+    if (btn.dataset.tip === tip) return;
     btn.classList.toggle("myrating-queue-btn-added", added);
+    btn.classList.toggle("myrating-queue-btn-swap", swap);
     btn.setAttribute("aria-pressed", String(added));
-    btn.innerHTML = icon(added ? "check" : "plus");
-    btn.dataset.tip = (added ? "从队列移除" : "加入选课队列") + " · " + btn.dataset.courseName;
+    if (swap || added) btn.setAttribute("aria-haspopup", "dialog");
+    else btn.removeAttribute("aria-haspopup");
+    btn.innerHTML = icon(added ? "check" : swap ? "swap" : "plus");
+    btn.dataset.tip = tip;
     btn.setAttribute("aria-label", btn.dataset.tip);
     if (btn === tooltipTarget) hideTip();
   }
@@ -247,7 +283,7 @@
     var conflict = global.MYRatingSchedule.checkRowConflict(course.rowEl, root);
 
     if (conflict.hasConflict) {
-      D.showConflict(course.courseName || course.lessonId, conflict, course.lessonId);
+      openSwap(course, conflict);
       return;
     }
 

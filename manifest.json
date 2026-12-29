@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SUFE 选课助手 · 锐评 + 一键选课",
   "description": "在上财选课页面查询课程和教师锐评，在悬浮抢课台查课、查看余量、管理选课和换课任务。",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "permissions": ["storage"],
   "host_permissions": [
     "https://eams.sufe.edu.cn/*",

@@ -51,24 +51,6 @@
     });
   }
 
-  function showConflict(course, conflict, lessonId) {
-    var weekdays = ["", "周一", "周二", "周三", "周四", "周五", "周六", "周日"];
-    var times = conflict.hits.map(function (hit) {
-      return (weekdays[hit.weekday] || ("周" + hit.weekday)) + "第 " + hit.unit + " 节";
-    });
-    return confirm({
-      title: "上课时间冲突",
-      message: "「" + course + "」与已选的「" + conflict.conflictNames.join("」「") +
-        "」上课时间重叠。\n" + times.join("、"),
-      buttons: [
-        { text: "取消", value: null },
-        { text: "设置换课", value: true, variant: "primary" }
-      ]
-    }).then(function (ok) {
-      if (ok) global.MYRatingSwap.open({ electId: lessonId, electName: course }, conflict);
-    });
-  }
-
   function toast(message, kind) {
     if (currentToast) currentToast.remove();
     var el = document.createElement("div");
@@ -84,5 +66,5 @@
     }, 2200);
   }
 
-  global.MYRatingDialog = { confirm: confirm, showConflict: showConflict, toast: toast };
+  global.MYRatingDialog = { confirm: confirm, toast: toast };
 })(window);
