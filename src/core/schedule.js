@@ -7,6 +7,8 @@
   //   <td class="electableCell defaultElected" unit="6" weekday="1" title="货币银行学（选修）">…</td>
   //   → weekday=1..7（一~日），unit=1..14（第几节）
 
+  var WD_TEXT = ["", "周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+
   var WEEKDAY_MAP = {
     "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "日": 7, "天": 7
   };
@@ -33,6 +35,30 @@
       }
     }
     return slots;
+  }
+
+  // 把 {weekday, startUnit, endUnit} 展开成 findConflicts 需要的 [{weekday, unit}]。
+  function expandSchedules(schedules) {
+    var slots = [];
+    (schedules || []).forEach(function (s) {
+      if (s.weekday == null || s.startUnit == null || s.endUnit == null) return;
+      for (var u = s.startUnit; u <= s.endUnit; u += 1) {
+        slots.push({ weekday: s.weekday, unit: u });
+      }
+    });
+    return slots;
+  }
+
+  function formatSchedules(schedules) {
+    if (!schedules || !schedules.length) return "时间未排";
+    return schedules.map(function (s) {
+      var wd = WD_TEXT[s.weekday] || ("周" + s.weekday);
+      var unit = s.startUnit === s.endUnit
+        ? (s.startUnit + "节")
+        : (s.startUnit + "-" + s.endUnit + "节");
+      var room = s.rooms ? (" " + s.rooms) : "";
+      return wd + " " + unit + room;
+    }).join("；");
   }
 
   // 从课程列表行里取出时间文本（含 "节" 的单元格）。
@@ -98,6 +124,8 @@
   global.MYRatingSchedule = {
     WEEKDAY_MAP: WEEKDAY_MAP,
     parseScheduleText: parseScheduleText,
+    expandSchedules: expandSchedules,
+    formatSchedules: formatSchedules,
     getRowScheduleText: getRowScheduleText,
     getOccupiedSlots: getOccupiedSlots,
     findConflicts: findConflicts,

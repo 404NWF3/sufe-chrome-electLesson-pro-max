@@ -238,8 +238,7 @@
         ]
       }).then(function (v) {
         if (v === "remove") {
-          Q.remove(course.lessonId);
-          D.toast("已从队列移除", "info");
+          D.toast(Q.remove(course.lessonId) ? "已从队列移除" : "请求正在提交，请稍后再移除。", "info");
         }
       });
       return;
@@ -248,11 +247,12 @@
     var conflict = global.MYRatingSchedule.checkRowConflict(course.rowEl, root);
 
     if (conflict.hasConflict) {
-      D.showConflict(course.courseName || course.lessonId, conflict);
+      D.showConflict(course.courseName || course.lessonId, conflict, course.lessonId);
       return;
     }
 
-    Q.add({ electId: course.lessonId, electName: course.courseName, type: "elect" });
+    var task = { electId: course.lessonId, electName: course.courseName, type: "elect" };
+    if (!Q.add(task)) { D.toast(Q.problem(task) || "暂时无法加入，请稍后再试。"); return; }
     D.toast("已加入选课队列：" + (course.courseName || course.lessonId), "success");
   }
 

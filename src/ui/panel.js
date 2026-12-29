@@ -65,6 +65,7 @@
       '<button type="button" class="myrating-tab" data-tab="queue" aria-pressed="true" aria-controls="myrating-queue">' +
         icon("queue") + '选课队列<span class="myrating-tab-count">0</span></button>' +
       '<button type="button" class="myrating-tab" data-tab="search" aria-pressed="false" aria-controls="myrating-search">' + icon("search") + '查课</button>' +
+      '<button type="button" class="myrating-swap-action" data-act="swap" aria-haspopup="dialog" title="添加换课任务">' + icon("swap") + '换课</button>' +
       '<button type="button" class="myrating-clear" data-act="clear" aria-label="清空队列">' + icon("trash") + '清空</button>';
 
     var list = document.createElement("ul");
@@ -169,6 +170,7 @@
     els.launcherCount.textContent = count;
     els.tabCount.textContent = count;
     var focused = els.list.contains(document.activeElement);
+    var focusedSwap = focused && document.activeElement.classList.contains("myrating-swap-action");
     var index = focused ? Array.from(els.list.children).indexOf(document.activeElement.closest("li")) : -1;
     seatNodes.clear();
     if (items.length) {
@@ -186,7 +188,8 @@
     if (devMode) renderDev(seatMap);
     if (focused) {
       var row = els.list.children[Math.max(0, Math.min(index, items.length - 1))];
-      row.querySelector("button").focus({ preventScroll: true });
+      var next = row.querySelector(focusedSwap ? ".myrating-swap-action" : ".myrating-row-remove");
+      (next || row.querySelector("button")).focus({ preventScroll: true });
     }
   }
 
@@ -198,8 +201,8 @@
     main.className = "myrating-row-main";
     var name = document.createElement("div");
     name.className = "myrating-row-name";
-    name.textContent = title;
-    name.title = title;
+    name.textContent = item.type === "swap" ? "选入 " + [title, item.electTeacher].filter(Boolean).join(" · ") : title;
+    name.title = name.textContent;
     var meta = document.createElement("div");
     meta.className = "myrating-row-meta";
     var id = document.createElement("span");
@@ -211,11 +214,22 @@
     // Capacity is shown in the right column. Keep task progress distinct from seat state.
     status.textContent = item.status === "已满" ? "等待中" : status.dataset.status;
     meta.append(id, status);
+    if (item.status !== "已完成") {
+      var edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "myrating-swap-action";
+      edit.setAttribute("aria-haspopup", "dialog");
+      var action = item.type === "swap" ? "编辑换课" : "换课";
+      edit.setAttribute("aria-label", action + " · " + title);
+      edit.innerHTML = icon("swap") + action;
+      edit.addEventListener("click", function () { global.MYRatingSwap.open(item); });
+      meta.appendChild(edit);
+    }
     main.append(name, meta);
     if (item.type === "swap") {
       var swap = document.createElement("div");
       swap.className = "myrating-swap";
-      swap.textContent = "换课将退选 " + (item.withdrawName || (item.withdrawId ? "#" + item.withdrawId : "待指定课程"));
+      swap.textContent = "退选 " + [item.withdrawName, item.withdrawTeacher, item.withdrawId ? "#" + item.withdrawId : "待指定课程"].filter(Boolean).join(" · ");
       main.appendChild(swap);
     }
 
@@ -231,7 +245,7 @@
     remove.setAttribute("aria-label", remove.title);
     remove.innerHTML = icon("close");
     remove.addEventListener("click", function () {
-      global.MYRatingQueue.remove(item.electId);
+      if (!global.MYRatingQueue.remove(item.electId)) global.MYRatingDialog.toast("请求正在提交，请稍后再移除。");
     });
 
     li.append(main, seat, remove);
@@ -263,6 +277,7 @@
     if (act === "start") startRun();
     else if (act === "stop") stopRun();
     else if (act === "refresh") refreshSeats();
+    else if (act === "swap") global.MYRatingSwap.open();
     else if (act === "clear") clearQueue();
   }
 
@@ -316,8 +331,8 @@
       ]
     }).then(function (v) {
       if (v) {
-        global.MYRatingQueue.clear();
-        els.list.querySelector("button").focus();
+        if (global.MYRatingQueue.clear()) els.list.querySelector("button").focus();
+        else global.MYRatingDialog.toast("请求正在提交，请稍后再清空。");
       }
     });
   }
@@ -529,6 +544,7 @@
 
   global.MYRatingPanel = {
     mount: mount,
+    showQueue: function () { switchTab("queue"); setCollapsed(false, true); },
     log: log,
     setRunning: setRunning,
     setState: setState,

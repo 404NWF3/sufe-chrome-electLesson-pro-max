@@ -27,13 +27,14 @@
         btn.type = "button";
         btn.className = "myrating-modal-btn myrating-modal-btn-" + (def.variant || "default");
         btn.textContent = def.text;
-        if (def.value == null) btn.autofocus = true;
+        if (def.value == null && !opts.setup) btn.autofocus = true;
         btn.addEventListener("click", function () {
           choice = def.value;
           box.close();
         });
         footer.appendChild(btn);
       });
+      if (opts.setup) opts.setup(box.querySelector(".myrating-modal-body"), footer.lastElementChild);
       box.addEventListener("close", function () {
         box.remove();
         if (active === box) active = null;
@@ -50,16 +51,21 @@
     });
   }
 
-  function showConflict(course, conflict) {
+  function showConflict(course, conflict, lessonId) {
     var weekdays = ["", "周一", "周二", "周三", "周四", "周五", "周六", "周日"];
     var times = conflict.hits.map(function (hit) {
       return (weekdays[hit.weekday] || ("周" + hit.weekday)) + "第 " + hit.unit + " 节";
     });
     return confirm({
-      title: "时间冲突，无法加入",
+      title: "上课时间冲突",
       message: "「" + course + "」与已选的「" + conflict.conflictNames.join("」「") +
         "」上课时间重叠。\n" + times.join("、"),
-      buttons: [{ text: "知道了", value: null, variant: "primary" }]
+      buttons: [
+        { text: "取消", value: null },
+        { text: "设置换课", value: true, variant: "primary" }
+      ]
+    }).then(function (ok) {
+      if (ok) global.MYRatingSwap.open({ electId: lessonId, electName: course }, conflict);
     });
   }
 
