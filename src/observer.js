@@ -14,6 +14,11 @@
     }
     var observer = new MutationObserver(function (mutations) {
       var changed = mutations.some(function (m) {
+        // 原站有时只切换已选单元格的 class 或 title，不替换任何节点。
+        if (m.type === "attributes") {
+          return !!m.target.closest("#courseTable") ||
+            (m.attributeName === "title" && m.target.matches("#electableLessonList_data td"));
+        }
         if (isUi(m.target)) return false;
         return m.type === "characterData" ||
           Array.from(m.addedNodes).some(function (node) { return !isUi(node); }) ||
@@ -30,6 +35,8 @@
     observer.observe(target, {
       childList: true,
       subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "title", "weekday", "unit"],
       characterData: true
     });
 

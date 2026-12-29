@@ -25,8 +25,12 @@
   }
 
   // 同源请求会自动携带登录 Cookie，故插件无需用户粘贴 Cookie。
-  function getText(url) {
-    return fetch(url, { credentials: "include" }).then(function (resp) {
+  function getText(url, timeoutMs) {
+    var options = { credentials: "include" };
+    if (timeoutMs && global.AbortSignal && global.AbortSignal.timeout) {
+      options.signal = global.AbortSignal.timeout(timeoutMs);
+    }
+    return fetch(url, options).then(function (resp) {
       if (!resp.ok) throw new Error("请求失败 " + resp.status + " " + url);
       return resp.text();
     });

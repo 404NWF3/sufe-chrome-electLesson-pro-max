@@ -125,7 +125,7 @@ button.myrating-launcher:hover { box-shadow: 0 7px 20px #173b7633, 0 0 0 1px #a7
   flex: none;
   display: flex;
   align-items: center;
-  gap: 23px;
+  gap: 17px;
   padding: 0 var(--mr-pad);
   height: 46px;
   border-bottom: 1px solid var(--mr-line);
@@ -161,6 +161,24 @@ button.myrating-launcher:hover { box-shadow: 0 7px 20px #173b7633, 0 0 0 1px #a7
 }
 .myrating-clear .myrating-icon { height: 14px; width: 14px; }
 .myrating-panel button:is(.myrating-clear, .myrating-row-remove):hover { color: var(--mr-danger); background: #fff0f2; }
+.myrating-panel button.myrating-swap-action {
+  color: var(--mr-blue);
+  gap: 4px;
+  height: 25px;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.myrating-swap-action .myrating-icon { width: 14px; height: 14px; }
+.myrating-panel-tabs button.myrating-swap-action {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 13px;
+  background: var(--mr-tint);
+}
+.myrating-panel button.myrating-swap-action:hover { background: #dce9ff; }
+.myrating-panel[data-state="running"] .myrating-swap-action { display: none; }
+.myrating-search-actions { display: grid; gap: 4px; flex: none; }
 
 /* Lists */
 .myrating-panel-section {
@@ -204,17 +222,18 @@ button.myrating-launcher:hover { box-shadow: 0 7px 20px #173b7633, 0 0 0 1px #a7
 .myrating-row-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   color: var(--mr-sub);
-  gap: 8px;
+  gap: 3px 8px;
   margin-top: 4px;
   font-size: 12px;
 }
 .myrating-row-status { display: flex; align-items: center; gap: 8px; }
 .myrating-row-status::before { content: ""; width: 3px; height: 3px; background: #b0bfd3; border-radius: 50%; }
 .myrating-row-status[data-status="已完成"] { color: var(--mr-green); }
-.myrating-row-status[data-status="抢课中"] { color: var(--mr-blue); }
-.myrating-row-status[data-status="失败"] { color: var(--mr-danger); }
-.myrating-swap { margin-top: 4px; color: #985113; font-size: 12px; overflow-wrap: anywhere; }
+.myrating-row-status:is([data-status="抢课中"], [data-status="换课中"]) { color: var(--mr-blue); }
+.myrating-row-status:is([data-status="失败"], [data-status="待核对"]) { color: var(--mr-danger); }
+.myrating-swap { margin-top: 5px; color: #934314; font-size: 12px; overflow-wrap: anywhere; }
 .myrating-seat { flex: none; text-align: right; color: var(--mr-sub); font-size: 12px; }
 .myrating-seat strong { display: block; font-size: 13px; line-height: 21px; font-weight: 600; }
 .myrating-seat .myrating-mono { display: block; line-height: 18px; margin-top: 4px; }
@@ -387,11 +406,16 @@ button.myrating-launcher:hover { box-shadow: 0 7px 20px #173b7633, 0 0 0 1px #a7
 
 @media (max-width: 380px) {
   aside.myrating-panel { --mr-pad: 13px; }
-  .myrating-panel-tabs { gap: 14px; }
-  .myrating-panel .myrating-tab { font-size: 13px; }
+  .myrating-panel-tabs { gap: 10px; }
+  .myrating-panel button.myrating-tab { font-size: 13px; gap: 4px; }
+  .myrating-panel-tabs button.myrating-swap-action { padding: 0 6px; }
+  .myrating-panel-tabs .myrating-clear .myrating-icon { display: none; }
   .myrating-campus { width: 51%; }
   .myrating-panel button.myrating-ctl { font-size: 13px; }
   .myrating-panel button.myrating-refresh { min-width: 92px; }
+}
+@media (max-width: 330px) {
+  .myrating-panel-tabs button.myrating-tab .myrating-icon { display: none; }
 }
 @media (max-height: 530px) {
   aside.myrating-panel { top: 8px; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }

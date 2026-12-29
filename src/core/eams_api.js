@@ -1,9 +1,6 @@
 (function initEamsApi(global) {
   // eams 选课接口封装（移植自 SUFE-elect-lesson-UI/main.py，作为悬浮窗与换课的核心层）。
   // 全部为同源带 Cookie 请求（见 session.getText），无需用户粘贴 Cookie。
-  //
-  // 关键能力：拉取 data.action 的全部课程（含已选），用「课程名+节次」反查
-  // 要退课程的 lessonId —— 这是换课全自动的前提。
 
   var BASE = "https://eams.sufe.edu.cn/eams";
   var lessonCache = null; // { lessons, byId, profileId }
@@ -164,7 +161,7 @@
     }
 
     var url = api("data") + "?profileId=" + encodeURIComponent(profileId);
-    return session.getText(url).then(function (text) {
+    return session.getText(url, 15000).then(function (text) {
       var raw = parseLessonJSONs(text);
       var lessons = raw.map(normalizeLesson);
       lessonCache = { lessons: lessons, byId: buildIndex(lessons), profileId: profileId };
@@ -172,60 +169,10 @@
     });
   }
 
-  // 课表占用 (weekday, unit) 是否落在某 schedule 段内。
-  function scheduleCoversSlot(schedule, weekday, unit) {
-    if (schedule.weekday !== weekday) return false;
-    if (schedule.startUnit == null || schedule.endUnit == null) return false;
-    return unit >= schedule.startUnit && unit <= schedule.endUnit;
-  }
-
-  // 去掉课程名尾部的类别括注，如「货币银行学（选修）」→「货币银行学」。
-  function stripCategory(name) {
-    return String(name || "").replace(/[（(][^（）()]*[)）]\s*$/, "").trim();
-  }
-
-  function nameMatches(lessonName, cellName) {
-    var a = stripCategory(lessonName);
-    var b = stripCategory(cellName);
-    if (!a || !b) return false;
-    return a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1;
-  }
-
-  // 用「课程名 + 节次」反查要退的已选课程 lessonId。
-  // 节次决定唯一性（已选课在该格子只有一门），课名用于在同格多课时消歧。
-  function findLessonBySlot(cellName, weekday, unit, lessons) {
-    var bySlot = [];
-    lessons.forEach(function (l) {
-      for (var i = 0; i < l.schedules.length; i += 1) {
-        if (scheduleCoversSlot(l.schedules[i], weekday, unit)) {
-          bySlot.push(l);
-          break;
-        }
-      }
-    });
-    if (bySlot.length === 0) return null;
-
-    var named = bySlot.filter(function (l) { return nameMatches(l.name, cellName); });
-    if (named.length === 1) return named[0];
-    if (named.length > 1) return named[0]; // 同名同格多 section：取第一门（已尽力）
-    if (bySlot.length === 1) return bySlot[0];
-    return null; // 该格多门候选且名字都对不上 → 无法确定，交回调用方降级
-  }
-
-  // 针对一组冲突命中（来自 schedule.findConflicts 的 hits），返回要退的课程集合。
-  // 返回 [{ id, name }]（去重）。需先 fetchAllLessons。
-  function resolveWithdrawTargets(hits) {
-    return fetchAllLessons(false).then(function (cache) {
-      var seen = {};
-      var result = [];
-      (hits || []).forEach(function (h) {
-        var lesson = findLessonBySlot(h.name, h.weekday, h.unit, cache.lessons);
-        if (lesson && !seen[lesson.id]) {
-          seen[lesson.id] = true;
-          result.push({ id: lesson.id, name: lesson.name });
-        }
-      });
-      return result;
+  // 查课与换课共用检索条件。只有 lesson.id 可以用来提交选退请求。
+  function matchLesson(lesson, keyword) {
+    return [lesson.id, lesson.name, lesson.teachers, lesson.code, lesson.no].some(function (v) {
+      return String(v || "").toLowerCase().indexOf(keyword) !== -1;
     });
   }
 
@@ -239,7 +186,8 @@
       "&electLessonIds=" + encodeURIComponent(electLessonIds || "") +
       "&withdrawLessonIds=" + encodeURIComponent(withdrawLessonIds || "") +
       "&v=" + now + "&_=" + now;
-    return session.getText(url);
+    // 超时只表示浏览器未拿到最终结果，换课由执行器转为人工核对。
+    return session.getText(url, withdrawLessonIds ? 15000 : undefined);
   }
 
   // 各课限额 { lessonId: {sc, lc} }（sc=已选, lc=上限）。
@@ -266,11 +214,9 @@
     parseLessonJSONs: parseLessonJSONs,
     normalizeLesson: normalizeLesson,
     fetchAllLessons: fetchAllLessons,
-    findLessonBySlot: findLessonBySlot,
-    resolveWithdrawTargets: resolveWithdrawTargets,
+    matchLesson: matchLesson,
     batchOperator: batchOperator,
     queryStdCount: queryStdCount,
-    stripCategory: stripCategory,
     _clearCache: function () { lessonCache = null; }
   };
 })(window);

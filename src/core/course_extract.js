@@ -9,7 +9,7 @@
 
   var LESSON_TBODY_ID = "electableLessonList_data";
   var ROW_SELECTOR = 'tr[id^="lesson"]';
-  var OPERATOR_SELECTOR = "a.lessonListOperator";
+  var OPERATOR_SELECTOR = '.lessonListOperator, [onclick*="electCourseTable.tip.submit"]';
   var ELECT_ID_REGEX = /^\d{6}$/;
   var COURSE_NAME_LINK = 'a[href*="allTeachTaskSearch!info.action"]';
 
@@ -22,7 +22,7 @@
   }
 
   // 从单行解析 electLessonId：tr.id 为准，再用操作链接交叉校验。
-  function extractLessonId(row) {
+  function extractLessonId(row, operator) {
     if (!row) return "";
 
     var fromTr = "";
@@ -31,7 +31,7 @@
     if (m) fromTr = m[1];
 
     var fromOperator = "";
-    var op = row.querySelector(OPERATOR_SELECTOR);
+    var op = operator || row.querySelector(OPERATOR_SELECTOR);
     if (op) {
       if (op.id && ELECT_ID_REGEX.test(op.id)) {
         fromOperator = op.id;
@@ -107,12 +107,12 @@
   }
 
   // 操作链接所在的 td 即「操作」列，按钮注入点；课程名链接可作为「查课」注入点。
-  function extractRow(row) {
-    var lessonId = extractLessonId(row);
+  function extractRow(row, operator) {
+    operator = operator || row.querySelector(OPERATOR_SELECTOR);
+    var lessonId = extractLessonId(row, operator);
     if (!lessonId) return null;
 
     var nameLink = row.querySelector(COURSE_NAME_LINK);
-    var operator = row.querySelector(OPERATOR_SELECTOR);
 
     return {
       lessonId: lessonId,
@@ -133,12 +133,25 @@
     return result;
   }
 
+  // 原站选课与退课可能共用操作列和样式，只有明确表示选入的操作才能进入换课。
+  function getElectAction(target) {
+    var op = target && target.closest && target.closest(OPERATOR_SELECTOR);
+    if (!op || !op.closest("#" + LESSON_TBODY_ID) || op.matches(":disabled, [disabled], .disabled, [aria-disabled='true']")) return null;
+    var image = op.querySelector("img");
+    var label = op.textContent.trim() || op.value || op.alt || (image && (image.alt || image.title)) ||
+      op.getAttribute("aria-label") || op.title || "";
+    if (!/^(选课|选入|加选|选)$/.test(label.replace(/[\s\[\]【】]/g, ""))) return null;
+    var row = op.closest(ROW_SELECTOR);
+    return row && extractRow(row, op);
+  }
+
   global.MYRatingCourseExtract = {
     LESSON_TBODY_ID: LESSON_TBODY_ID,
     getRows: getRows,
     extractLessonId: extractLessonId,
     extractCourseName: extractCourseName,
     getTeacherCell: getTeacherCell,
+    getElectAction: getElectAction,
     extractRow: extractRow,
     extractAll: extractAll
   };

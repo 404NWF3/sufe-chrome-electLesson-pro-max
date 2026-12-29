@@ -235,6 +235,8 @@ td.myrating-course-cell a[href*="allTeachTaskSearch"] {
 }
 .myrating-control button.myrating-queue-btn-added { background: #e1f5ed; color: var(--mr-green); }
 .myrating-control button.myrating-queue-btn-added:hover { color: #075641; background: #c9eddf; }
+.myrating-control button.myrating-queue-btn-swap { color: #984612; background: #fff1e1; }
+.myrating-control button.myrating-queue-btn-swap:is(:hover, :focus-visible) { color: #783208; background: #ffe1bf; }
 .myrating-control button:focus-visible { outline-offset: -1px; }
 .myrating-tip, .myrating-teachers {
   position: fixed;
@@ -294,6 +296,150 @@ dialog.myrating-modal::backdrop { background: rgb(12 29 57 / 32%); }
 .myrating-modal button.myrating-modal-btn-default:hover { background: #f6f8fb; }
 .myrating-modal button.myrating-modal-btn-danger { background: var(--mr-danger); color: white; }
 .myrating-modal button.myrating-modal-btn-danger:hover { background: #9f2535; }
+
+/* One-to-one course swap. The two fields share the same lesson picker. */
+dialog.myrating-swap-dialog {
+  width: min(450px, 94vw);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.myrating-swap-dialog .myrating-modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+  line-height: 1.55;
+  white-space: normal;
+}
+.myrating-swap-dialog .myrating-modal-footer { margin-top: 18px; }
+.myrating-swap-conflict {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  color: #844010;
+  background: #fff5e9;
+  border: 1px solid #f4dabc;
+  border-radius: 10px;
+}
+.myrating-swap-conflict .myrating-icon { margin-top: 2px; }
+.myrating-swap-conflict strong { display: block; font-size: 13px; font-weight: 600; }
+.myrating-swap-conflict span { display: block; margin-top: 3px; font-size: 12px; white-space: pre-line; }
+.myrating-swap-dialog button.myrating-modal-btn-primary:disabled {
+  cursor: not-allowed;
+  background: #e8edf6;
+  color: #657794;
+  box-shadow: none;
+}
+.myrating-pair-field {
+  --field-color: var(--mr-blue);
+  --field-bg: var(--mr-tint);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.myrating-pair-field[data-kind="withdraw"] {
+  --field-color: #954414;
+  --field-bg: #fff1e4;
+  border-top: 1px solid var(--mr-line);
+  padding-top: 14px;
+}
+.myrating-pair-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mr-ink);
+  font-weight: 550;
+}
+.myrating-pair-label strong {
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 7px;
+  color: var(--field-color);
+  background: var(--field-bg);
+}
+.myrating-swap-dialog label.myrating-pair-input:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 37px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid #cfdaea;
+  background: white;
+  color: var(--mr-sub);
+}
+.myrating-swap-dialog .myrating-pair-input[hidden] { display: none; }
+.myrating-pair-input:focus-within {
+  outline: 2px solid #3973dc;
+  outline-offset: 1px;
+}
+.myrating-swap-dialog .myrating-pair-input input[type="search"] {
+  all: unset;
+  font: inherit;
+  color: var(--mr-ink);
+  flex: 1;
+  min-width: 0;
+  cursor: text;
+}
+.myrating-pair-input input::placeholder { color: #6c7e99; }
+.myrating-pair-details, .myrating-pair-notice {
+  font-size: 12px;
+  color: var(--mr-sub);
+}
+.myrating-pair-details:empty, .myrating-pair-list:empty { display: none; }
+.myrating-pair-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(168px, 26vh);
+  border: 1px solid var(--mr-line);
+  border-radius: 9px;
+  scrollbar-width: thin;
+}
+.myrating-swap-dialog button.myrating-pair-option {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 0;
+  text-align: left;
+  white-space: normal;
+  font-size: 12px;
+  line-height: 1.55;
+  font-weight: 400;
+  color: var(--mr-sub);
+}
+.myrating-swap-dialog button.myrating-pair-option + button { border-top: 1px solid var(--mr-line); }
+.myrating-swap-dialog button.myrating-pair-option:is(:hover, :focus-visible) {
+  background: var(--field-bg);
+  outline-offset: -2px;
+}
+.myrating-pair-field :is(.myrating-pair-option, .myrating-pair-details) strong {
+  display: block;
+  color: var(--mr-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.myrating-pair-notice { color: #496180; }
+.myrating-pair-notice.myrating-pair-error { color: var(--mr-danger); }
+.myrating-swap-dialog label.myrating-pair-check {
+  cursor: pointer;
+  display: flex;
+  color: var(--mr-ink);
+  font-size: 12px;
+  gap: 8px;
+  align-items: flex-start;
+}
+.myrating-swap-dialog .myrating-pair-check input[type="checkbox"] {
+  appearance: auto;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--mr-blue);
+  cursor: pointer;
+}
 .myrating-toast {
   position: fixed;
   z-index: 2147483647;

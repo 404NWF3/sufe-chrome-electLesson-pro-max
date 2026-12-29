@@ -3,8 +3,6 @@
   // 按关键词本地过滤后渲染列表；每条结果可一键加入选课队列（含时间冲突检测，
   // 行为与 inject_buttons 一致）。数据层复用 MYRatingEamsApi.fetchAllLessons(true)。
 
-  var WD_TEXT = ["", "周一", "周二", "周三", "周四", "周五", "周六", "周日"];
-
   var els = {};
   var mounted = false;
   var icon = global.MYRatingIcons.icon;
@@ -17,7 +15,7 @@
     bar.className = "myrating-search-bar";
     bar.innerHTML =
       '<label class="myrating-search-field">' + icon("search") +
-      '<input type="search" class="myrating-search-input" aria-label="课程名、教师或课程代码" placeholder="课程名、教师或课程代码" /></label>' +
+      '<input type="search" class="myrating-search-input" aria-label="课名、教师、代码或教学班 ID" placeholder="课名、教师、代码或教学班 ID" /></label>' +
       '<button type="button" class="myrating-search-btn myrating-primary">查询</button>';
 
     els.input = bar.querySelector("input");
@@ -59,21 +57,13 @@
     els.list.replaceChildren();
     Api.fetchAllLessons(true).then(function (cache) {
       var lessons = cache.lessons || [];
-      var filtered = kw ? lessons.filter(function (l) { return matchLesson(l, kw); }) : lessons;
+      var filtered = kw ? lessons.filter(function (l) { return Api.matchLesson(l, kw); }) : lessons;
       render(filtered);
       setStatus(kw ? "找到 " + filtered.length + " 门课程" : "全部课程 · " + lessons.length + " 门");
     }).catch(function (err) {
       renderEmpty("暂时无法查课", "请确认已登录并进入选课轮次后重试");
       setStatus("查询失败：" + err.message, "error");
     }).finally(function () { setLoading(false); });
-  }
-
-  // 匹配字段：课程名 + 教师 + 课程代码（用户确认）。
-  function matchLesson(lesson, kw) {
-    var name = String(lesson.name || "").toLowerCase();
-    var teachers = String(lesson.teachers || "").toLowerCase();
-    var code = String(lesson.code || "").toLowerCase();
-    return name.indexOf(kw) !== -1 || teachers.indexOf(kw) !== -1 || code.indexOf(kw) !== -1;
   }
 
   function render(lessons) {
@@ -120,13 +110,13 @@
 
     var line2 = document.createElement("div");
     line2.className = "myrating-search-line2";
-    var sub = [lesson.teachers, lesson.type, lesson.code].filter(Boolean).join(" · ");
+    var sub = [lesson.teachers, "#" + lesson.id, lesson.type, lesson.code].filter(Boolean).join(" · ");
     line2.title = line2.textContent = sub;
     main.appendChild(line2);
 
     var line3 = document.createElement("div");
     line3.className = "myrating-search-line3";
-    line3.title = line3.textContent = formatSchedules(lesson.schedules);
+    line3.title = line3.textContent = global.MYRatingSchedule.formatSchedules(lesson.schedules);
     main.appendChild(line3);
 
     var add = document.createElement("button");
@@ -137,8 +127,18 @@
     reflectAddState(add);
     add.addEventListener("click", function () { onAdd(lesson); });
 
-    li.appendChild(main);
-    li.appendChild(add);
+    var actions = document.createElement("div");
+    actions.className = "myrating-search-actions";
+    var swap = document.createElement("button");
+    swap.type = "button";
+    swap.className = "myrating-swap-action";
+    swap.innerHTML = icon("swap") + "换课";
+    swap.setAttribute("aria-label", "换入「" + (lesson.name || lesson.id) + "」");
+    swap.addEventListener("click", function () {
+      global.MYRatingSwap.open({ electId: lesson.id, electName: lesson.name });
+    });
+    actions.append(add, swap);
+    li.append(main, actions);
     return li;
   }
 
@@ -149,23 +149,24 @@
     if (!Q) return;
 
     if (Q.has(lesson.id)) {
-      Q.remove(lesson.id);
-      if (D) D.toast("已从队列移除：" + (lesson.name || lesson.id), "info");
+      var removed = Q.remove(lesson.id);
+      if (D) D.toast(removed ? "已从队列移除：" + (lesson.name || lesson.id) : "请求正在提交，请稍后再移除。", "info");
       return;
     }
 
     var S = global.MYRatingSchedule;
     if (S && S.getOccupiedSlots && S.findConflicts) {
-      var slots = expandSchedules(lesson.schedules);
+      var slots = S.expandSchedules(lesson.schedules);
       var occupied = S.getOccupiedSlots(document);
       var conflict = S.findConflicts(slots, occupied);
       if (conflict.hasConflict) {
-        if (D) D.showConflict(lesson.name || lesson.id, conflict);
+        global.MYRatingSwap.open({ electId: lesson.id, electName: lesson.name }, conflict);
         return;
       }
     }
 
-    Q.add({ electId: lesson.id, electName: lesson.name, type: "elect" });
+    var task = { electId: lesson.id, electName: lesson.name, type: "elect" };
+    if (!Q.add(task)) { D.toast(Q.problem(task) || "暂时无法加入，请稍后再试。"); return; }
     if (D) D.toast("已加入选课队列：" + (lesson.name || lesson.id), "success");
   }
 
@@ -176,30 +177,6 @@
     btn.innerHTML = added ? icon("check") + "已加入" : icon("plus") + "加入";
     btn.title = (added ? "从队列移除" : "加入选课队列") + " · " + btn.dataset.courseName;
     btn.setAttribute("aria-label", btn.title);
-  }
-
-  // 把 {weekday, startUnit, endUnit} 展开成 findConflicts 需要的 [{weekday, unit}]。
-  function expandSchedules(schedules) {
-    var slots = [];
-    (schedules || []).forEach(function (s) {
-      if (s.weekday == null || s.startUnit == null || s.endUnit == null) return;
-      for (var u = s.startUnit; u <= s.endUnit; u += 1) {
-        slots.push({ weekday: s.weekday, unit: u });
-      }
-    });
-    return slots;
-  }
-
-  function formatSchedules(schedules) {
-    if (!schedules || !schedules.length) return "时间未排";
-    return schedules.map(function (s) {
-      var wd = WD_TEXT[s.weekday] || ("周" + s.weekday);
-      var unit = s.startUnit === s.endUnit
-        ? (s.startUnit + "节")
-        : (s.startUnit + "-" + s.endUnit + "节");
-      var room = s.rooms ? (" " + s.rooms) : "";
-      return wd + " " + unit + room;
-    }).join("；");
   }
 
   function setLoading(on) {
