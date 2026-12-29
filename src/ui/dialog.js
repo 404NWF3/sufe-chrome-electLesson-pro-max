@@ -1,101 +1,82 @@
 (function initDialog(global) {
-  // 通用模态弹窗 + 轻提示（toast）。仅用插件自有命名空间样式，不污染选课页。
+  // Native modal focus containment, Escape and focus return to the opening button.
+  var active = null;
+  var currentToast = null;
 
-  var OVERLAY_CLASS = "myrating-modal-overlay";
-  var activeOverlay = null;
-
-  // confirm({title, message(html-safe text), buttons:[{text,value,variant}]}) → Promise<value>
-  // variant: 'primary' | 'default' | 'danger'。点遮罩/Esc 视为取消（resolve null）。
   function confirm(options) {
     var opts = options || {};
-    closeActive();
-
+    if (active) active.close();
     return new Promise(function (resolve) {
-      var overlay = document.createElement("div");
-      overlay.className = OVERLAY_CLASS;
-
-      var box = document.createElement("div");
+      var box = document.createElement("dialog");
       box.className = "myrating-modal";
-
-      if (opts.title) {
-        var h = document.createElement("div");
-        h.className = "myrating-modal-title";
-        h.textContent = opts.title;
-        box.appendChild(h);
-      }
-
-      var body = document.createElement("div");
-      body.className = "myrating-modal-body";
-      // 支持多行：用文本节点 + <br>，避免 innerHTML 注入。
-      String(opts.message || "").split("\n").forEach(function (line, i) {
-        if (i > 0) body.appendChild(document.createElement("br"));
-        body.appendChild(document.createTextNode(line));
-      });
-      box.appendChild(body);
-
-      var footer = document.createElement("div");
-      footer.className = "myrating-modal-footer";
-
+      box.setAttribute("aria-labelledby", "myrating-modal-title");
+      box.setAttribute("aria-describedby", "myrating-modal-body");
+      box.innerHTML =
+        '<div class="myrating-modal-title" id="myrating-modal-title"></div>' +
+        '<div class="myrating-modal-body" id="myrating-modal-body"></div>' +
+        '<div class="myrating-modal-footer"></div>';
+      box.querySelector(".myrating-modal-title").textContent = opts.title || "请确认";
+      box.querySelector(".myrating-modal-body").textContent = opts.message || "";
+      var footer = box.querySelector(".myrating-modal-footer");
       var buttons = opts.buttons && opts.buttons.length
         ? opts.buttons
         : [{ text: "确定", value: true, variant: "primary" }];
-
-      buttons.forEach(function (btnDef) {
+      var choice = null;
+      buttons.forEach(function (def) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "myrating-modal-btn myrating-modal-btn-" + (btnDef.variant || "default");
-        btn.textContent = btnDef.text;
+        btn.className = "myrating-modal-btn myrating-modal-btn-" + (def.variant || "default");
+        btn.textContent = def.text;
+        if (def.value == null) btn.autofocus = true;
         btn.addEventListener("click", function () {
-          cleanup();
-          resolve(btnDef.value);
+          choice = def.value;
+          box.close();
         });
         footer.appendChild(btn);
       });
-      box.appendChild(footer);
-
-      overlay.appendChild(box);
-      document.body.appendChild(overlay);
-      activeOverlay = overlay;
-
-      function cleanup() {
-        document.removeEventListener("keydown", onKey, true);
-        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-        if (activeOverlay === overlay) activeOverlay = null;
-      }
-      function onKey(e) {
-        if (e.key === "Escape") { cleanup(); resolve(null); }
-      }
-      overlay.addEventListener("click", function (e) {
-        if (e.target === overlay) { cleanup(); resolve(null); }
+      box.addEventListener("close", function () {
+        box.remove();
+        if (active === box) active = null;
+        resolve(choice);
       });
-      document.addEventListener("keydown", onKey, true);
+      box.addEventListener("click", function (e) {
+        if (e.target !== box) return;
+        var rect = box.getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) box.close();
+      });
+      document.body.appendChild(box);
+      active = box;
+      box.showModal();
     });
   }
 
-  function closeActive() {
-    if (activeOverlay && activeOverlay.parentNode) {
-      activeOverlay.parentNode.removeChild(activeOverlay);
-    }
-    activeOverlay = null;
+  function showConflict(course, conflict) {
+    var weekdays = ["", "周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    var times = conflict.hits.map(function (hit) {
+      return (weekdays[hit.weekday] || ("周" + hit.weekday)) + "第 " + hit.unit + " 节";
+    });
+    return confirm({
+      title: "时间冲突，无法加入",
+      message: "「" + course + "」与已选的「" + conflict.conflictNames.join("」「") +
+        "」上课时间重叠。\n" + times.join("、"),
+      buttons: [{ text: "知道了", value: null, variant: "primary" }]
+    });
   }
 
   function toast(message, kind) {
+    if (currentToast) currentToast.remove();
     var el = document.createElement("div");
     el.className = "myrating-toast myrating-toast-" + (kind || "info");
-    el.textContent = message;
+    el.setAttribute("role", "status");
+    if (kind === "success") el.innerHTML = global.MYRatingIcons.icon("check");
+    el.appendChild(document.createTextNode(message));
     document.body.appendChild(el);
-    // 触发进入动画
-    requestAnimationFrame(function () { el.classList.add("myrating-toast-show"); });
+    currentToast = el;
     setTimeout(function () {
-      el.classList.remove("myrating-toast-show");
-      setTimeout(function () {
-        if (el.parentNode) el.parentNode.removeChild(el);
-      }, 250);
+      el.remove();
+      if (currentToast === el) currentToast = null;
     }, 2200);
   }
 
-  global.MYRatingDialog = {
-    confirm: confirm,
-    toast: toast
-  };
+  global.MYRatingDialog = { confirm: confirm, showConflict: showConflict, toast: toast };
 })(window);

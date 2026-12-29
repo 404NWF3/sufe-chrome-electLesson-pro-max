@@ -1,156 +1,329 @@
-.myrating-control {
+/* Plugin-only typography, controls and colors. Never reset the host document. */
+:is(.myrating-control, .myrating-launcher, .myrating-panel, .myrating-modal,
+    .myrating-teachers, .myrating-tip, .myrating-toast) {
+  --mr-blue: #2158cf;
+  --mr-ink: #142440;
+  --mr-sub: #5b6c85;
+  --mr-line: #e3e9f2;
+  --mr-tint: #edf4ff;
+  --mr-green: #087557;
+  --mr-danger: #ba3041;
+  --mr-shadow: 0 18px 54px -12px rgb(21 45 86 / 24%), 0 3px 12px rgb(29 55 98 / 9%), 0 0 0 1px rgb(23 51 98 / 9%);
+  box-sizing: border-box;
+  color-scheme: light;
+  font: 400 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--mr-ink);
+  letter-spacing: normal;
+  text-align: left;
+  text-indent: 0;
+  text-shadow: none;
+  -webkit-font-smoothing: antialiased;
+}
+:is(.myrating-control, .myrating-panel, .myrating-modal, .myrating-teachers) * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+:where(.myrating-control, .myrating-panel, .myrating-modal, .myrating-teachers) button[class],
+button.myrating-launcher, .myrating-teachers button {
+  all: unset;
+  box-sizing: border-box;
+  appearance: none;
   display: inline-flex;
-  gap: 4px;
-  margin-left: 6px;
-  vertical-align: middle;
-}
-
-.myrating-btn {
-  border: 1px solid #c7642f;
-  background: #fff5ee;
-  color: #8b2f00;
-  border-radius: 10px;
-  font-size: 11px;
-  line-height: 1;
-  padding: 2px 6px;
-  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
   white-space: nowrap;
+  line-height: 1.35;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 7px;
+  -webkit-tap-highlight-color: transparent;
 }
-
-.myrating-btn:hover {
-  background: #ffe7d9;
+:is(.myrating-panel, .myrating-control, .myrating-modal, .myrating-teachers) button:focus-visible,
+button.myrating-launcher:focus-visible, .myrating-panel-log:focus-visible {
+  outline: 2px solid #3472e9;
+  outline-offset: 2px;
 }
+svg.myrating-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  pointer-events: none;
+}
+.myrating-panel button.myrating-primary, .myrating-modal button.myrating-modal-btn-primary {
+  background: linear-gradient(#326be2, #2157c9);
+  color: white;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgb(11 54 161 / 25%), inset 0 2px 0 rgb(255 255 255 / 12%), 0 2px 4px rgb(27 72 175 / 14%);
+}
+.myrating-panel button.myrating-primary:enabled:hover, .myrating-modal button.myrating-modal-btn-primary:hover {
+  background: #194bb9;
+}
+.myrating-panel button:disabled { opacity: .62; cursor: wait; }
 
-.myrating-btn:focus {
-  outline: 2px solid #f09d6e;
+/* Restrained chrome only for the actual lesson grid. Keep column sizes, links and events. */
+table.myrating-lesson-grid {
+  --mr-grid-rule: #d7e2f1;
+  border-color: var(--mr-grid-rule) !important;
+}
+table.myrating-lesson-grid > :is(thead, tbody) > tr > :is(th, td) {
+  border-color: var(--mr-grid-rule) !important;
+}
+table.myrating-lesson-grid > thead > tr > :is(th, td),
+table.myrating-lesson-grid > tbody > tr.myrating-filter-row > :is(th, td) {
+  color: #2a4569;
+  background: #e9f1fe;
+  padding-block: 4px;
+  font-weight: 500;
+}
+table.myrating-lesson-grid .myrating-filter-row > :is(th, td) {
+  background: #f3f7ff;
+  padding-block: 3px;
+}
+table.myrating-lesson-grid .myrating-filter-row :is(input:not([type]), input[type="text"], input[type="search"], select) {
+  box-sizing: border-box;
+  max-width: 100%;
+  border: 1px solid #bdcce2;
+  border-radius: 5px;
+  padding: 1px 5px;
+  min-height: 25px;
+  background: white;
+  color: #142440;
+  font-size: 13px;
+  box-shadow: 0 1px 2px rgb(27 65 120 / 4%);
+}
+table.myrating-lesson-grid .myrating-filter-row :is(input, select):focus-visible {
+  border-color: #3972d9;
+  outline: 2px solid rgb(46 102 216 / 17%);
+}
+table.myrating-lesson-grid :is(.myrating-query-text, .myrating-query-icon) {
+  display: inline-block;
+  vertical-align: middle;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 6px;
+  height: 25px;
+  max-width: 100%;
+  color: white;
+  cursor: pointer;
+  background: #275fcb;
+  box-shadow: inset 0 0 0 1px rgb(21 56 150 / 15%), 0 1px 2px rgb(25 59 113 / 12%);
+}
+table.myrating-lesson-grid .myrating-query-text {
+  font: 500 12px/25px "PingFang SC", "Microsoft YaHei", sans-serif;
+  padding-inline: 9px;
+  text-decoration: none;
+}
+table.myrating-lesson-grid .myrating-query-icon {
+  /* An embedded magnifier on the original image input, including legacy GIF buttons. */
+  width: 25px;
+  min-width: 18px;
+  object-fit: none;
+  object-position: -100px -100px;
+  padding: 0;
+  background-image: radial-gradient(circle at 45% 44%, transparent 3.7px, white 4.2px 5.2px, transparent 5.8px),
+    linear-gradient(45deg, transparent 35%, white 40% 58%, transparent 63%);
+  background-position: center, calc(50% + 4.8px) calc(50% + 4.8px);
+  background-size: 100% 100%, 5px 5px;
+  background-repeat: no-repeat;
+}
+table.myrating-lesson-grid :is(.myrating-query-icon, .myrating-query-text):hover { background-color: #1547af; }
+table.myrating-lesson-grid :is(.myrating-query-icon, .myrating-query-text):focus-visible {
+  outline: 2px solid #275fcb;
   outline-offset: 1px;
 }
+#electableLessonList_data > tr[id^="lesson"] > td { height: 36px; }
+#electableLessonList_data > tr[id^="lesson"]:hover > td { background-color: #f3f7ff; }
+#electableLessonList_data .myrating-course-cell a[href*="allTeachTaskSearch"] { color: #144cae; }
+#electableLessonList_data .myrating-course-cell a[href*="allTeachTaskSearch"]:hover { text-decoration: underline; }
 
-/* —— 愿望二：选课队列按钮（绿色小圆「+」）—— */
-.myrating-queue-btn {
-  margin-left: 6px;
+/* Reserve the trailing edge so the host's text-overflow cannot eat the actions. */
+td:is(.myrating-course-cell, .myrating-teacher-cell) {
+  position: relative;
+  padding-left: 8px !important;
+  padding-right: 34px !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+td.myrating-course-cell { padding-right: 57px !important; text-align: left; }
+td.myrating-course-cell a[href*="allTeachTaskSearch"] {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.36;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* On narrow grids, give long titles more room by stacking the two actions. */
+@media (max-width: 1440px) {
+  table.myrating-lesson-grid:has(> thead tr > :nth-child(9)) td.myrating-course-cell {
+    padding-right: 31px !important;
+    padding-left: 5px !important;
+    height: 42px;
+  }
+  table.myrating-lesson-grid:has(> thead tr > :nth-child(9)) td.myrating-course-cell a { font-size: 13px; }
+  table.myrating-lesson-grid:has(> thead tr > :nth-child(9)) .myrating-course-actions {
+    flex-direction: column;
+    gap: 0;
+    right: 3px;
+  }
+  table.myrating-lesson-grid:has(> thead tr > :nth-child(9)) .myrating-course-actions button { height: 21px; }
+}
+@media (max-width: 980px) {
+  table.myrating-lesson-grid:has(> thead tr > :nth-child(9)) td:is(.myrating-course-cell, .myrating-teacher-cell) {
+    padding: 3px 2px !important;
+    text-align: center;
+    font-size: 13px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  table.myrating-lesson-grid:has(> thead tr > :nth-child(9)) td .myrating-control {
+    position: static;
+    transform: none;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+  }
+}
+.myrating-control {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: #16a34a;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
   vertical-align: middle;
+  align-items: center;
+  margin-left: 6px;
 }
+.myrating-control:is(.myrating-course-actions, .myrating-teacher-actions) {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  gap: 2px;
+  margin: 0;
+}
+.myrating-control button:is(.myrating-btn, .myrating-queue-btn) {
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: #48658c;
+  gap: 4px;
+}
+.myrating-control button.myrating-queue-btn { color: #245ccd; }
+.myrating-control button.myrating-queue-btn svg { stroke-width: 2.3; }
+.myrating-control:not(.myrating-course-actions, .myrating-teacher-actions) button.myrating-btn {
+  font-size: 12px;
+  color: var(--mr-blue);
+  background: #eef4ff;
+  padding: 0 7px;
+}
+.myrating-control button.myrating-btn .myrating-icon:last-child:not(:first-child) { width: 12px; height: 12px; }
+.myrating-control button:is(.myrating-btn, .myrating-queue-btn):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: #154ab7;
+  background: #dceaff;
+}
+.myrating-control button.myrating-queue-btn-added { background: #e1f5ed; color: var(--mr-green); }
+.myrating-control button.myrating-queue-btn-added:hover { color: #075641; background: #c9eddf; }
+.myrating-control button:focus-visible { outline-offset: -1px; }
+.myrating-tip, .myrating-teachers {
+  position: fixed;
+  inset: auto;
+  z-index: 2147483645;
+  margin: 0;
+  max-width: min(280px, 100vw - 16px);
+  overflow-wrap: anywhere;
+}
+.myrating-tip {
+  background: #142441;
+  color: white;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+  box-shadow: 0 4px 12px #14244126;
+  pointer-events: none;
+}
+.myrating-tip[hidden] { display: none !important; }
+.myrating-teachers {
+  padding: 5px;
+  background: white;
+  border: none;
+  border-radius: 12px;
+  box-shadow: var(--mr-shadow);
+  min-width: 158px;
+  max-height: min(320px, 80vh);
+}
+.myrating-teachers strong { display: block; padding: 6px 10px; color: var(--mr-sub); font-size: 12px; font-weight: 500; }
+.myrating-teachers button {
+  width: 100%;
+  padding: 7px 10px;
+  justify-content: space-between;
+}
+.myrating-teachers button:hover { color: var(--mr-blue); background: var(--mr-tint); }
+.myrating-teachers .myrating-icon { color: var(--mr-sub); width: 14px; height: 14px; }
 
-.myrating-queue-btn:hover {
-  background: #15803d;
-}
-
-.myrating-queue-btn-added {
-  background: #94a3b8;
-}
-.myrating-queue-btn-added:hover {
-  background: #64748b;
-}
-
-/* —— 模态弹窗 —— */
-.myrating-modal-overlay {
+/* Confirmations and transient feedback */
+dialog.myrating-modal {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2147483646;
-}
-
-.myrating-modal {
-  width: min(440px, 92vw);
-  background: #ffffff;
-  border-radius: 14px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
-  padding: 20px 22px;
-  font-size: 14px;
-  color: #134e4a;
-  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-}
-
-.myrating-modal-title {
-  font-size: 16px;
-  font-weight: bold;
-  margin-bottom: 12px;
-  color: #0f766e;
-}
-
-.myrating-modal-body {
-  line-height: 1.7;
-  color: #1f2937;
-  white-space: normal;
-  word-break: break-word;
-}
-
-.myrating-modal-footer {
-  margin-top: 18px;
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-}
-
-.myrating-modal-btn {
-  border-radius: 8px;
-  padding: 7px 14px;
-  font-size: 13px;
-  cursor: pointer;
-  border: 1px solid transparent;
-}
-
-.myrating-modal-btn-primary {
-  background: #0d9488;
-  color: #fff;
-}
-.myrating-modal-btn-primary:hover { background: #0f766e; }
-
-.myrating-modal-btn-default {
+  margin: auto;
+  padding: 22px;
+  width: min(390px, 92vw);
+  max-height: 90vh;
+  border: 0;
+  border-radius: 17px;
   background: #fff;
-  color: #334155;
-  border-color: #cbd5e1;
+  box-shadow: var(--mr-shadow);
 }
-.myrating-modal-btn-default:hover { background: #f1f5f9; }
-
-.myrating-modal-btn-danger {
-  background: #fff;
-  color: #b91c1c;
-  border-color: #fca5a5;
-}
-.myrating-modal-btn-danger:hover { background: #fef2f2; }
-
-/* —— 轻提示 toast —— */
+dialog.myrating-modal::backdrop { background: rgb(12 29 57 / 32%); }
+.myrating-modal-title { font-size: 17px; line-height: 1.5; font-weight: 650; }
+.myrating-modal-body { margin-top: 8px; color: #465972; white-space: pre-line; line-height: 1.8; overflow-wrap: anywhere; }
+.myrating-modal-footer { display: flex; gap: 9px; justify-content: flex-end; flex-wrap: wrap; margin-top: 22px; }
+.myrating-modal button.myrating-modal-btn { height: 35px; padding: 0 16px; border-radius: 8px; }
+.myrating-modal button.myrating-modal-btn-default { border: 1px solid #d2dbea; }
+.myrating-modal button.myrating-modal-btn-default:hover { background: #f6f8fb; }
+.myrating-modal button.myrating-modal-btn-danger { background: var(--mr-danger); color: white; }
+.myrating-modal button.myrating-modal-btn-danger:hover { background: #9f2535; }
 .myrating-toast {
   position: fixed;
-  bottom: 28px;
-  left: 50%;
-  transform: translateX(-50%) translateY(12px);
-  background: #134e4a;
-  color: #fff;
-  padding: 10px 18px;
-  border-radius: 10px;
-  font-size: 13px;
   z-index: 2147483647;
-  opacity: 0;
-  transition: opacity 0.25s ease, transform 0.25s ease;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(440px, 92vw);
+  width: max-content;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  padding: 10px 15px;
+  border-radius: 10px;
+  background: #172846;
+  color: white;
+  box-shadow: var(--mr-shadow);
+  pointer-events: none;
 }
+.myrating-toast-success .myrating-icon { color: #7aebbf; stroke-width: 2.5; }
 
-.myrating-toast-show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
+@media (prefers-reduced-motion: no-preference) {
+  :is(.myrating-control, .myrating-panel, .myrating-modal, .myrating-teachers) button,
+  button.myrating-launcher {
+    transition: background-color .14s, color .14s, box-shadow .14s, scale .14s ease-out;
+  }
+  :is(.myrating-control, .myrating-panel, .myrating-modal, .myrating-teachers) button:enabled:active,
+  button.myrating-launcher:active { scale: .97; }
+  .myrating-modal[open], .myrating-teachers:popover-open, .myrating-toast, .myrating-tip:not([hidden]) {
+    animation: myrating-in .14s ease-out;
+  }
 }
-
-.myrating-toast-success { background: #15803d; }
-.myrating-toast-info { background: #134e4a; }
+@keyframes myrating-in { from { opacity: 0; translate: 0 3px; } }

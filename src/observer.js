@@ -6,8 +6,20 @@
     if (!target) return null;
 
     var timer = null;
+    // Polling, tooltips and search results must not trigger another scan of the host grid.
+    var ui = ".myrating-panel,.myrating-launcher,.myrating-control,.myrating-modal,.myrating-tip,.myrating-toast,.myrating-teachers";
+    function isUi(node) {
+      var el = node.nodeType === 1 ? node : node.parentElement;
+      return el && el.closest(ui);
+    }
     var observer = new MutationObserver(function (mutations) {
-      if (!mutations || mutations.length === 0) return;
+      var changed = mutations.some(function (m) {
+        if (isUi(m.target)) return false;
+        return m.type === "characterData" ||
+          Array.from(m.addedNodes).some(function (node) { return !isUi(node); }) ||
+          Array.from(m.removedNodes).some(function (node) { return !isUi(node); });
+      });
+      if (!changed) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(function () {
         timer = null;

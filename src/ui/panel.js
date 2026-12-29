@@ -1,254 +1,265 @@
 (function initPanel(global) {
-  // 抢课台悬浮面板（Phase 2 UI）。渲染选课队列、日志与控制，向执行器暴露
-  // log/setRunning 等钩子。本文件只负责 UI 与读取类操作（刷新余量），
-  // 真正的选/换课执行由 MYRatingRunner 接入（下一步）。
-
   var POS_KEY = "myrating_panel_ui";
-  var seatMap = {};        // { lessonId: {sc, lc} }
+  var icon = global.MYRatingIcons.icon;
+  var seatMap = {};
+  var seatNodes = new Map();
   var running = false;
   var els = {};
   var mounted = false;
-  var devMode = false;     // 开发者模式：显示实时查询控制台
-  var pollSeq = 0;         // 已完成的轮询次数（开发者控制台计数）
+  var devMode = false;
+  var pollSeq = 0;
 
   function hasStorage() {
     return typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
   }
 
   function mount() {
-    if (mounted) return;
-    if (!global.MYRatingQueue) return;
+    if (mounted || !global.MYRatingQueue) return;
     mounted = true;
-
     buildLauncher();
     buildPanel();
-    document.body.appendChild(els.launcher);
-    document.body.appendChild(els.panel);
-
-    global.MYRatingQueue.onChange(function () { render(); });
+    document.body.append(els.launcher, els.panel);
+    global.MYRatingQueue.onChange(render);
     restoreUiState();
     setState("ready", "就绪");
-    log("抢课台已就绪，队列里的课程可在此查看与执行。");
+    log("抢课台已就绪");
   }
 
-  /* —— 折叠态启动器 —— */
   function buildLauncher() {
-    var l = document.createElement("div");
-    l.className = "myrating-launcher"; // 默认显示启动器（面板默认收起）
-    l.innerHTML = '<span class="myrating-launcher-dot"></span>' +
-      '<span>抢课台</span>' +
-      '<span class="myrating-launcher-count myrating-mono">0</span>';
-    l.addEventListener("click", function () { setCollapsed(false); });
+    var l = document.createElement("button");
+    l.type = "button";
+    l.className = "myrating-launcher";
+    l.setAttribute("aria-controls", "myrating-panel");
+    l.setAttribute("aria-expanded", "false");
+    l.innerHTML = icon("book") + '<span>抢课台</span>' +
+      '<span class="myrating-launcher-count">0</span>';
+    l.addEventListener("click", function () { setCollapsed(false, true); });
     els.launcher = l;
     els.launcherCount = l.querySelector(".myrating-launcher-count");
   }
 
-  /* —— 展开态面板 —— */
   function buildPanel() {
-    var p = document.createElement("div");
-    p.className = "myrating-panel myrating-state-ready myrating-hidden"; // 默认收起
-
-    var profileId = (global.MYRatingSession && global.MYRatingSession.getProfileId()) || "未知";
-
+    var p = document.createElement("aside");
+    p.id = "myrating-panel";
+    p.className = "myrating-panel myrating-hidden";
+    p.setAttribute("aria-label", "抢课台");
     var head = document.createElement("div");
     head.className = "myrating-panel-head";
-    head.innerHTML =
-      '<div class="myrating-panel-head-row">' +
-        '<span class="myrating-dev-trigger" title="开发者模式"></span>' +
-        '<span class="myrating-panel-brand">抢课台</span>' +
-        '<span class="myrating-panel-profile myrating-mono">profile ' + escapeHtml(profileId) + '</span>' +
-        '<button type="button" class="myrating-panel-collapse" title="收起">—</button>' +
-      '</div>' +
+    head.innerHTML = global.MYRatingIcons.campus() +
+      '<div class="myrating-panel-brand">抢课台</div>' +
       '<div class="myrating-panel-status">' +
         '<span class="myrating-status-dot"></span>' +
-        '<span class="myrating-status-text">就绪</span>' +
+        '<span class="myrating-status-text" role="status"></span>' +
+        '<span class="myrating-panel-profile"></span>' +
+      '</div>' +
+      '<div class="myrating-window-tools">' +
+        '<button type="button" class="myrating-dev-trigger" aria-label="开发者模式" title="开发者模式" aria-pressed="false">' + icon("terminal") + '</button>' +
+        '<button type="button" class="myrating-panel-collapse" aria-label="收起抢课台" title="收起抢课台">' + icon("minus") + '</button>' +
       '</div>';
+    var profileId = global.MYRatingSession && global.MYRatingSession.getProfileId();
+    if (profileId) head.querySelector(".myrating-panel-profile").textContent = "选课轮次 " + profileId;
 
     var tabs = document.createElement("div");
     tabs.className = "myrating-panel-tabs";
     tabs.innerHTML =
-      '<button type="button" class="myrating-tab myrating-tab-active" data-tab="queue">选课队列</button>' +
-      '<button type="button" class="myrating-tab" data-tab="search">查课</button>';
+      '<button type="button" class="myrating-tab" data-tab="queue" aria-pressed="true" aria-controls="myrating-queue">' +
+        icon("queue") + '选课队列<span class="myrating-tab-count">0</span></button>' +
+      '<button type="button" class="myrating-tab" data-tab="search" aria-pressed="false" aria-controls="myrating-search">' + icon("search") + '查课</button>' +
+      '<button type="button" class="myrating-clear" data-act="clear" aria-label="清空队列">' + icon("trash") + '清空</button>';
 
     var list = document.createElement("ul");
     list.className = "myrating-panel-list";
+    list.setAttribute("aria-label", "选课队列");
 
     var controls = document.createElement("div");
     controls.className = "myrating-panel-controls";
     controls.innerHTML =
-      '<button type="button" class="myrating-ctl myrating-ctl-primary" data-act="start">开始抢课</button>' +
-      '<button type="button" class="myrating-ctl myrating-ctl-stop myrating-hidden" data-act="stop">停止</button>' +
-      '<button type="button" class="myrating-ctl myrating-ctl-ghost" data-act="refresh">刷新余量</button>' +
-      '<button type="button" class="myrating-ctl myrating-ctl-ghost" data-act="clear">清空</button>';
+      '<button type="button" class="myrating-ctl myrating-primary" data-act="start">' + icon("play") + '开始抢课</button>' +
+      '<button type="button" class="myrating-ctl myrating-stop myrating-hidden" data-act="stop">' + icon("stop") + '停止抢课</button>' +
+      '<button type="button" class="myrating-ctl myrating-refresh" data-act="refresh">' + icon("refresh") + '<span>刷新余量</span></button>';
 
     var devConsole = document.createElement("div");
     devConsole.className = "myrating-panel-dev myrating-hidden";
     devConsole.innerHTML =
-      '<div class="myrating-dev-head"><span>开发者控制台 · 实时人数查询</span>' +
+      '<div class="myrating-dev-head"><span>开发者控制台 · 实时人数</span>' +
       '<span class="myrating-dev-poll myrating-mono">#0</span></div>' +
       '<table class="myrating-dev-table"><tbody></tbody></table>';
 
-    // 队列区：包裹列表 + 控制区 + 开发者控制台，便于和「查课」区互斥切换。
     var queueSection = document.createElement("div");
+    queueSection.id = "myrating-queue";
     queueSection.className = "myrating-panel-section";
-    queueSection.appendChild(list);
-    queueSection.appendChild(controls);
-    queueSection.appendChild(devConsole);
+    queueSection.append(list, devConsole);
 
-    // 查课区：由 MYRatingSearch 负责内部构建（搜索框 + 结果列表）。
     var searchSection = document.createElement("div");
+    searchSection.id = "myrating-search";
     searchSection.className = "myrating-panel-section myrating-hidden";
     if (global.MYRatingSearch) global.MYRatingSearch.mount(searchSection);
 
-    var logBox = document.createElement("div");
-    logBox.className = "myrating-panel-log";
-
-    p.appendChild(head);
-    p.appendChild(tabs);
-    p.appendChild(queueSection);
-    p.appendChild(searchSection);
-    p.appendChild(logBox);
+    var history = document.createElement("div");
+    history.className = "myrating-history";
+    history.innerHTML =
+      '<button type="button" class="myrating-log-toggle" aria-expanded="false" aria-controls="myrating-log">' +
+        icon("history") + '<span>运行记录</span><span class="myrating-log-latest" role="status"></span>' + icon("chevron") +
+      '</button><div class="myrating-panel-log myrating-hidden" id="myrating-log" tabindex="0" role="log" aria-label="运行记录"></div>';
+    p.append(head, tabs, queueSection, searchSection, controls, history);
 
     els.panel = p;
-    els.head = head;
     els.tabs = tabs;
+    els.tabCount = tabs.querySelector(".myrating-tab-count");
     els.queueSection = queueSection;
     els.searchSection = searchSection;
     els.list = list;
-    els.statusDot = head.querySelector(".myrating-status-dot");
     els.statusText = head.querySelector(".myrating-status-text");
     els.controls = controls;
     els.devConsole = devConsole;
     els.devBody = devConsole.querySelector("tbody");
     els.devPoll = devConsole.querySelector(".myrating-dev-poll");
-    els.logBox = logBox;
+    els.devTrigger = head.querySelector(".myrating-dev-trigger");
+    els.logBox = history.querySelector(".myrating-panel-log");
+    els.latest = history.querySelector(".myrating-log-latest");
     els.startBtn = controls.querySelector('[data-act="start"]');
     els.stopBtn = controls.querySelector('[data-act="stop"]');
+    els.refreshBtn = controls.querySelector('[data-act="refresh"]');
+    els.clearBtn = tabs.querySelector('[data-act="clear"]');
 
-    head.querySelector(".myrating-panel-collapse")
-      .addEventListener("click", function () { setCollapsed(true); });
-    head.querySelector(".myrating-dev-trigger")
-      .addEventListener("click", requestDevMode);
-    tabs.addEventListener("click", onTabClick);
-    controls.addEventListener("click", onControlClick);
+    head.querySelector(".myrating-panel-collapse").addEventListener("click", function () { setCollapsed(true, true); });
+    els.devTrigger.addEventListener("click", requestDevMode);
+    p.addEventListener("click", onControlClick);
+    history.querySelector("button").addEventListener("click", function () {
+      var closed = els.logBox.classList.toggle("myrating-hidden");
+      this.setAttribute("aria-expanded", String(!closed));
+      if (!closed) els.logBox.scrollTop = els.logBox.scrollHeight;
+    });
     enableDrag(head, p);
-  }
-
-  /* —— 标签页切换 —— */
-  function onTabClick(e) {
-    var btn = e.target.closest("[data-tab]");
-    if (!btn) return;
-    switchTab(btn.getAttribute("data-tab"));
   }
 
   function switchTab(name) {
     var isSearch = name === "search";
     els.tabs.querySelectorAll(".myrating-tab").forEach(function (t) {
-      t.classList.toggle("myrating-tab-active", t.getAttribute("data-tab") === name);
+      t.setAttribute("aria-pressed", String(t.dataset.tab === name));
     });
     els.queueSection.classList.toggle("myrating-hidden", isSearch);
     els.searchSection.classList.toggle("myrating-hidden", !isSearch);
-    if (isSearch && global.MYRatingSearch && global.MYRatingSearch.focusInput) {
-      global.MYRatingSearch.focusInput();
-    }
+    syncControls();
+    if (isSearch && global.MYRatingSearch) global.MYRatingSearch.focusInput();
   }
 
-  /* —— 渲染队列 —— */
-  function render() {
-    var items = global.MYRatingQueue.list();
-    if (els.launcherCount) els.launcherCount.textContent = String(items.length);
+  // Keep stop within reach, even when searching or removing the last item.
+  function syncControls() {
+    var empty = !seatNodes.size;
+    var searching = !els.searchSection.classList.contains("myrating-hidden");
+    els.controls.classList.toggle("myrating-hidden", !running && (searching || empty));
+    els.startBtn.classList.toggle("myrating-hidden", running);
+    els.stopBtn.classList.toggle("myrating-hidden", !running);
+    els.refreshBtn.classList.toggle("myrating-hidden", searching || empty);
+    els.clearBtn.classList.toggle("myrating-hidden", searching || empty);
+  }
 
-    els.list.innerHTML = "";
-    if (!items.length) {
-      var empty = document.createElement("li");
-      empty.className = "myrating-panel-empty";
-      empty.textContent = "队列为空。在课程列表点「+选课队列」即可加入。";
-      els.list.appendChild(empty);
-      return;
+  function render(items) {
+    if (items.length !== seatNodes.size) {
+      if (items.length > seatNodes.size) {
+        var added = items.find(function (item) { return !seatNodes.has(item.electId); });
+        if (added && items.length === seatNodes.size + 1) log("已加入「" + (added.electName || added.electId) + "」");
+        else log("已加载 " + items.length + " 门课程");
+      } else {
+        log(items.length ? "队列剩余 " + items.length + " 门课程" : "队列已清空");
+      }
     }
-    items.forEach(function (item) { els.list.appendChild(renderRow(item)); });
+    var count = String(items.length);
+    els.launcherCount.textContent = count;
+    els.tabCount.textContent = count;
+    var focused = els.list.contains(document.activeElement);
+    var index = focused ? Array.from(els.list.children).indexOf(document.activeElement.closest("li")) : -1;
+    seatNodes.clear();
+    if (items.length) {
+      els.list.replaceChildren(...items.map(renderRow));
+    } else {
+      els.list.innerHTML =
+        '<li class="myrating-panel-empty">' +
+          '<span class="myrating-empty-book">' + icon("book") + '</span>' +
+          '<strong>队列里还没有课程</strong>' +
+          '<span>点课程名旁的加号，或在这里查课。</span>' +
+          '<button type="button" class="myrating-primary" data-tab="search">' + icon("search") + '查找课程</button>' +
+        '</li>';
+    }
+    syncControls();
+    if (devMode) renderDev(seatMap);
+    if (focused) {
+      var row = els.list.children[Math.max(0, Math.min(index, items.length - 1))];
+      row.querySelector("button").focus({ preventScroll: true });
+    }
   }
 
   function renderRow(item) {
     var li = document.createElement("li");
-    li.className = "myrating-queue-row " + rowStateClass(item.status);
-
-    var rail = document.createElement("span");
-    rail.className = "myrating-rail";
-
+    li.className = "myrating-queue-row";
+    var title = item.electName || item.electId;
     var main = document.createElement("div");
     main.className = "myrating-row-main";
-
-    var line1 = document.createElement("div");
-    line1.className = "myrating-row-line1";
-    var badge = document.createElement("span");
-    badge.className = "myrating-type-badge" + (item.type === "swap" ? " myrating-type-swap" : "");
-    badge.textContent = item.type === "swap" ? "换" : "选";
-    var name = document.createElement("span");
+    var name = document.createElement("div");
     name.className = "myrating-row-name";
-    name.textContent = item.electName || item.electId;
-    line1.appendChild(badge);
-    line1.appendChild(name);
-    main.appendChild(line1);
-
-    var line2 = document.createElement("div");
-    line2.className = "myrating-row-line2 myrating-mono";
-    var sub = "#" + item.electId;
+    name.textContent = title;
+    name.title = title;
+    var meta = document.createElement("div");
+    meta.className = "myrating-row-meta";
+    var id = document.createElement("span");
+    id.className = "myrating-mono";
+    id.textContent = "#" + item.electId;
+    var status = document.createElement("span");
+    status.className = "myrating-row-status";
+    status.dataset.status = item.status || "等待中";
+    // Capacity is shown in the right column. Keep task progress distinct from seat state.
+    status.textContent = item.status === "已满" ? "等待中" : status.dataset.status;
+    meta.append(id, status);
+    main.append(name, meta);
     if (item.type === "swap") {
-      sub += "  →退 " + (item.withdrawName || (item.withdrawId ? ("#" + item.withdrawId) : "待指定"));
+      var swap = document.createElement("div");
+      swap.className = "myrating-swap";
+      swap.textContent = "换课将退选 " + (item.withdrawName || (item.withdrawId ? "#" + item.withdrawId : "待指定课程"));
+      main.appendChild(swap);
     }
-    sub += "  · " + (item.status || "等待中");
-    line2.textContent = sub;
-    main.appendChild(line2);
 
-    var seat = document.createElement("span");
-    seat.className = "myrating-seat myrating-mono";
+    var seat = document.createElement("div");
+    seat.className = "myrating-seat";
+    seatNodes.set(item.electId, seat);
     applySeat(seat, seatMap[item.electId]);
 
     var remove = document.createElement("button");
     remove.type = "button";
     remove.className = "myrating-row-remove";
-    remove.title = "从队列移除";
-    remove.textContent = "✕";
+    remove.title = "从队列移除「" + title + "」";
+    remove.setAttribute("aria-label", remove.title);
+    remove.innerHTML = icon("close");
     remove.addEventListener("click", function () {
       global.MYRatingQueue.remove(item.electId);
-      log("移除：" + (item.electName || item.electId));
     });
 
-    li.appendChild(rail);
-    li.appendChild(main);
-    li.appendChild(seat);
-    li.appendChild(remove);
+    li.append(main, seat, remove);
     return li;
   }
 
-  function applySeat(seatEl, count) {
+  function applySeat(seat, count) {
     if (!count || count.sc == null || count.lc == null) {
-      seatEl.textContent = "—";
-      seatEl.className = "myrating-seat myrating-mono";
+      seat.textContent = "未刷新";
+      seat.title = "点击“刷新余量”查看已选人数和上限";
       return;
     }
-    seatEl.textContent = count.sc + "/" + count.lc;
-    var open = Number(count.sc) < Number(count.lc);
-    seatEl.className = "myrating-seat myrating-mono " +
-      (open ? "myrating-seat-open" : "myrating-seat-full");
+    var remaining = Number(count.lc) - Number(count.sc);
+    var label = document.createElement("strong");
+    label.className = remaining > 0 ? "myrating-seat-open" : "myrating-seat-full";
+    label.textContent = remaining > 0 ? "余 " + remaining + " 位" : "已满";
+    var total = document.createElement("span");
+    total.className = "myrating-mono";
+    total.textContent = count.sc + " / " + count.lc;
+    seat.title = "已选 " + count.sc + " 人，上限 " + count.lc + " 人";
+    seat.replaceChildren(label, total);
   }
 
-  function rowStateClass(status) {
-    switch (status) {
-      case "抢课中": return "myrating-row-running";
-      case "已完成": return "myrating-row-done";
-      case "已满": return "myrating-row-full";
-      case "失败": return "myrating-row-failed";
-      default: return "";
-    }
-  }
-
-  /* —— 控制按钮 —— */
   function onControlClick(e) {
-    var btn = e.target.closest("[data-act]");
-    if (!btn) return;
-    var act = btn.getAttribute("data-act");
+    var btn = e.target.closest("button");
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.tab) switchTab(btn.dataset.tab);
+    var act = btn.dataset.act;
     if (act === "start") startRun();
     else if (act === "stop") stopRun();
     else if (act === "refresh") refreshSeats();
@@ -256,57 +267,61 @@
   }
 
   function startRun() {
-    if (!global.MYRatingQueue.list().length) {
-      log("队列为空，先去课程列表加入课程。", "warn");
-      return;
-    }
-    if (global.MYRatingRunner && global.MYRatingRunner.start) {
-      setRunning(true);
-      global.MYRatingRunner.start();
-    } else {
-      log("抢课执行器尚未接入（下一步实现）。当前可用「刷新余量」预览空位。", "warn");
-    }
+    if (!global.MYRatingQueue.list().length) return;
+    if (global.MYRatingRunner) global.MYRatingRunner.start();
+    else log("执行器未加载，请刷新页面。", "warn");
   }
 
   function stopRun() {
-    if (global.MYRatingRunner && global.MYRatingRunner.stop) global.MYRatingRunner.stop();
-    setRunning(false);
+    if (global.MYRatingRunner) global.MYRatingRunner.stop();
   }
 
   function refreshSeats() {
-    if (!global.MYRatingEamsApi || !global.MYRatingEamsApi.queryStdCount) {
-      log("无法刷新余量：接口模块缺失。", "error");
+    if (!global.MYRatingEamsApi) {
+      log("余量查询模块未加载，请刷新页面。", "error");
       return;
     }
-    log("正在刷新余量…");
+    var btn = els.refreshBtn;
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    btn.querySelector("span").textContent = "刷新中";
     global.MYRatingEamsApi.queryStdCount().then(function (counts) {
       seatMap = counts || {};
-      render();
+      var found = 0;
+      seatNodes.forEach(function (seat, id) {
+        var count = seatMap[id];
+        if (count && count.sc != null && count.lc != null) found++;
+        applySeat(seat, count);
+      });
       if (devMode) renderDev(seatMap);
-      var n = Object.keys(seatMap).length;
-      log("余量已更新（" + n + " 门课）。", "success");
+      log(found ? "已更新 " + found + " 门课程的余量" : "暂未查到队列课程的余量", found ? "success" : "warn");
     }).catch(function (err) {
       log("刷新余量失败：" + err.message, "error");
+    }).finally(function () {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+      btn.querySelector("span").textContent = "刷新余量";
     });
   }
 
   function clearQueue() {
-    if (!global.MYRatingQueue.list().length) return;
-    if (global.MYRatingDialog) {
-      global.MYRatingDialog.confirm({
-        title: "清空队列",
-        message: "确定清空选课队列里的全部课程？",
-        buttons: [
-          { text: "清空", value: true, variant: "danger" },
-          { text: "取消", value: null, variant: "default" }
-        ]
-      }).then(function (v) { if (v) { global.MYRatingQueue.clear(); log("队列已清空。"); } });
-    } else {
-      global.MYRatingQueue.clear();
-    }
+    var count = global.MYRatingQueue.list().length;
+    if (!count) return;
+    global.MYRatingDialog.confirm({
+      title: "清空选课队列？",
+      message: "将从队列移除全部 " + count + " 门课程。此操作不会退选已选课程。",
+      buttons: [
+        { text: "取消", value: null, variant: "default" },
+        { text: "清空队列", value: true, variant: "danger" }
+      ]
+    }).then(function (v) {
+      if (v) {
+        global.MYRatingQueue.clear();
+        els.list.querySelector("button").focus();
+      }
+    });
   }
 
-  /* —— 对外钩子（供执行器驱动）—— */
   function log(message, level) {
     if (!els.logBox) return;
     var time = new Date().toTimeString().slice(0, 8);
@@ -318,39 +333,41 @@
     var body = document.createElement("span");
     if (level) body.className = "myrating-log-" + level;
     body.textContent = message;
-    line.appendChild(t);
-    line.appendChild(body);
+    line.append(t, body);
+    els.latest.className = "myrating-log-latest " + body.className;
+    els.latest.textContent = message;
+    els.latest.title = time + " " + message;
     els.logBox.appendChild(line);
     els.logBox.scrollTop = els.logBox.scrollHeight;
   }
 
   function setRunning(isRunning) {
     running = !!isRunning;
-    els.startBtn.classList.toggle("myrating-hidden", running);
-    els.stopBtn.classList.toggle("myrating-hidden", !running);
-    if (running) setState("running", "抢课中");
-    else setState("ready", "就绪");
+    var focused = document.activeElement === els.startBtn || document.activeElement === els.stopBtn;
+    syncControls();
+    setState(running ? "running" : "ready", running ? "抢课中" : "就绪");
+    if (focused) {
+      var next = running ? els.stopBtn : els.startBtn;
+      if (els.controls.classList.contains("myrating-hidden")) next = els.tabs.querySelector('[aria-pressed="true"]');
+      next.focus({ preventScroll: true });
+    }
   }
 
   function setState(state, text) {
     if (!els.panel) return;
-    // 只切换 state-* 类，保留 myrating-hidden 等其它类（避免误展开已收起的面板）。
-    ["ready", "running", "stopped", "done"].forEach(function (s) {
-      els.panel.classList.remove("myrating-state-" + s);
-    });
-    els.panel.classList.add("myrating-state-" + state);
-    if (els.statusText) {
-      var count = global.MYRatingQueue ? global.MYRatingQueue.list().length : 0;
-      els.statusText.textContent = text + " · 队列 " + count + " 门";
-    }
+    els.panel.dataset.state = state;
+    els.launcher.dataset.state = state;
+    els.statusText.textContent = text;
+    els.launcher.title = "展开抢课台 · " + text;
   }
 
   function updateSeat(lessonId, sc, lc) {
-    seatMap[lessonId] = { sc: sc, lc: lc };
-    render();
+    var count = { sc: sc, lc: lc };
+    seatMap[lessonId] = count;
+    var seat = seatNodes.get(lessonId);
+    if (seat) applySeat(seat, count);
   }
 
-  /* —— 开发者模式 —— */
   function requestDevMode() {
     if (!global.MYRatingDialog) { setDevMode(!devMode); return; }
     if (devMode) {
@@ -376,6 +393,7 @@
 
   function setDevMode(on) {
     devMode = !!on;
+    els.devTrigger.setAttribute("aria-pressed", String(devMode));
     if (els.devConsole) els.devConsole.classList.toggle("myrating-hidden", !devMode);
     saveUiState({ dev: devMode });
     if (devMode) { log("已进入开发者模式：控制台显示实时人数查询。", "success"); renderDev(seatMap); }
@@ -432,39 +450,49 @@
     });
   }
 
-  /* —— 折叠 / 拖拽 / 位置持久化 —— */
-  function setCollapsed(collapsed) {
+  function setCollapsed(collapsed, userAction) {
     els.panel.classList.toggle("myrating-hidden", collapsed);
     els.launcher.classList.toggle("myrating-hidden", !collapsed);
+    els.launcher.setAttribute("aria-expanded", String(!collapsed));
+    if (!collapsed) keepInView();
+    if (!userAction) return;
     saveUiState({ collapsed: collapsed });
+    var next = collapsed ? els.launcher : els.tabs.querySelector('[aria-pressed="true"]');
+    next.focus({ preventScroll: true });
+  }
+
+  function keepInView() {
+    var p = els.panel;
+    if (!p.offsetWidth) return;
+    // Leave default right alignment responsive until the user moves the window.
+    if (p.style.left) p.style.left = clamp(p.offsetLeft, 0, window.innerWidth - p.offsetWidth - 6) + "px";
+    if (p.style.top) p.style.top = clamp(p.offsetTop, 0, window.innerHeight - p.offsetHeight - 6) + "px";
   }
 
   function enableDrag(handle, target) {
-    var startX, startY, originLeft, originTop, dragging = false;
+    var startX, startY, originLeft, originTop, pointer;
     handle.addEventListener("pointerdown", function (e) {
-      if (e.target.closest(".myrating-panel-collapse")) return;
-      dragging = true;
-      var rect = target.getBoundingClientRect();
-      originLeft = rect.left; originTop = rect.top;
-      startX = e.clientX; startY = e.clientY;
-      target.style.right = "auto";
-      target.style.left = originLeft + "px";
-      target.style.top = originTop + "px";
-      handle.setPointerCapture(e.pointerId);
+      if (e.button !== 0 || e.target.closest("button")) return;
+      pointer = e.pointerId;
+      originLeft = target.offsetLeft;
+      originTop = target.offsetTop;
+      startX = e.clientX;
+      startY = e.clientY;
+      handle.setPointerCapture(pointer);
     });
     handle.addEventListener("pointermove", function (e) {
-      if (!dragging) return;
-      var left = clamp(originLeft + (e.clientX - startX), 0, window.innerWidth - target.offsetWidth);
-      var top = clamp(originTop + (e.clientY - startY), 0, window.innerHeight - 60);
-      target.style.left = left + "px";
-      target.style.top = top + "px";
+      if (e.pointerId !== pointer) return;
+      target.style.right = "auto";
+      target.style.left = clamp(originLeft + e.clientX - startX, 0, window.innerWidth - target.offsetWidth - 6) + "px";
+      target.style.top = clamp(originTop + e.clientY - startY, 0, window.innerHeight - target.offsetHeight - 6) + "px";
     });
-    handle.addEventListener("pointerup", function (e) {
-      if (!dragging) return;
-      dragging = false;
-      handle.releasePointerCapture(e.pointerId);
-      saveUiState({ left: target.style.left, top: target.style.top });
+    handle.addEventListener("lostpointercapture", function (e) {
+      if (e.pointerId !== pointer) return;
+      pointer = null;
+      if (target.style.left) saveUiState({ left: target.style.left, top: target.style.top });
     });
+    window.addEventListener("resize", keepInView);
+    new ResizeObserver(keepInView).observe(target);
   }
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -480,7 +508,7 @@
   }
 
   function restoreUiState() {
-    if (!hasStorage()) { render(); return; }
+    if (!hasStorage()) return;
     chrome.storage.local.get([POS_KEY], function (data) {
       var state = (data && data[POS_KEY]) || {};
       if (state.left && state.top) {
@@ -492,16 +520,10 @@
       if (state.collapsed === false) setCollapsed(false);
       if (state.dev) {
         devMode = true;
+        els.devTrigger.setAttribute("aria-pressed", "true");
         if (els.devConsole) els.devConsole.classList.remove("myrating-hidden");
         renderDev(seatMap);
       }
-      render();
-    });
-  }
-
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"]/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
     });
   }
 
