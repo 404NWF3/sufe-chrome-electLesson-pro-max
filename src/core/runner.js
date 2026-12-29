@@ -1,21 +1,14 @@
 (function initRunner(global) {
-  // 抢课执行器（Phase 3 loop）。把队列变成真实的选/换课动作。
-  //
-  // 设计依据（用户确认的风控机制）：
-  //   · 高频查询 stdElectCourse!queryStdCount.action 是安全的，不会触发风控；
-  //   · 频繁提交真正的「抢/换课」(batchOperator) 才会触发风控。
-  // 因此：高频轮询余量；仅当「确有空位 (sc<lc)」才提交操作；每轮至多提交一次，
-  //       且同一门课设冷却，避免重复抢换课。换课同样遵守「仅有空位才提交」，
-  //       绝不为抢不到的课白退旧课。
-
-  var POLL_INTERVAL_MS = 5000;     // 余量轮询间隔（激进高频；查询安全，不触发风控）
-  var POLL_JITTER_MS = 500;        // 抖动，避免完全规律的请求
-  var OPERATE_COOLDOWN_MS = 3000; // 同一门课两次「提交操作」之间的最小间隔（防风控）
+  // 查询与提交分别计时。每轮仅在有空位时提交，最多操作一门课。
+  var POLL_INTERVAL_MS = 1000;    // 相邻两次余量查询的目标启动间隔
+  var OPERATE_COOLDOWN_MS = 3000; // 同一门课两次提交之间的最小间隔
   var MAX_CONSECUTIVE_ERRORS = 5; // 连续查询失败上限，超过则停止（多半登录失效）
 
   var running = false;
+  var runId = 0;
   var timer = null;
   var lastOperateAt = {};
+  var submitting = new Set();
   var errorStreak = 0;
 
   function panel() { return global.MYRatingPanel; }
@@ -29,8 +22,8 @@
     if (!Q.list().length) { log("队列为空，无法开始抢课。", "warn"); return; }
 
     running = true;
+    runId += 1;
     errorStreak = 0;
-    lastOperateAt = {};
     if (panel()) panel().setRunning(true);
     log("开始抢课", "success");
     tick();
@@ -44,9 +37,10 @@
     if (reason) log(reason);
   }
 
-  function scheduleNext() {
+  function scheduleNext(startedAt) {
     if (!running) return;
-    var delay = POLL_INTERVAL_MS + Math.floor(Math.random() * POLL_JITTER_MS);
+    // 扣除本轮耗时。慢请求结束后再继续，不并发查询或补发错过的轮次。
+    var delay = Math.max(0, Math.ceil(POLL_INTERVAL_MS - (performance.now() - startedAt)));
     timer = setTimeout(tick, delay);
   }
 
@@ -58,7 +52,10 @@
 
   function tick() {
     if (!running) return;
+    var startedAt = performance.now();
+    var id = runId;
     global.MYRatingEamsApi.queryStdCount().then(function (counts) {
+      if (!running || id !== runId) return;
       errorStreak = 0;
       counts = counts || {};
 
@@ -81,6 +78,7 @@
       var now = Date.now();
       for (var i = 0; i < pend.length; i += 1) {
         var t = pend[i];
+        if (submitting.has(t.electId)) continue;
         var c = counts[t.electId];
         if (!c) continue; // 该课不在限额表（可能未开放/已退出列表）
 
@@ -101,15 +99,16 @@
         }
       }
 
-      scheduleNext();
+      scheduleNext(startedAt);
     }).catch(function (err) {
+      if (!running || id !== runId) return;
       errorStreak += 1;
       log("查询余量失败(" + errorStreak + "/" + MAX_CONSECUTIVE_ERRORS + ")：" + err.message, "error");
       if (errorStreak >= MAX_CONSECUTIVE_ERRORS) {
         stop("连续多次失败，已停止（可能登录失效，请刷新页面后重试）。");
         return;
       }
-      scheduleNext();
+      scheduleNext(startedAt);
     });
   }
 
@@ -121,6 +120,7 @@
     log(what + " 有空位(" + count.sc + "/" + count.lc + ")，提交中…");
 
     var withdrawIds = task.type === "swap" ? task.withdrawId : "";
+    submitting.add(task.electId);
     Api.batchOperator(task.electId, withdrawIds).then(function (resp) {
       if (isSuccess(resp)) {
         Q.setStatus(task.electId, "已完成");
@@ -134,6 +134,8 @@
     }).catch(function (err) {
       Q.setStatus(task.electId, "等待中");
       log("✖ " + what + " 请求出错：" + err.message, "error");
+    }).finally(function () {
+      submitting.delete(task.electId);
     });
   }
 
