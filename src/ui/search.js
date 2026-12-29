@@ -7,7 +7,7 @@
 
   var els = {};
   var mounted = false;
-  var lastResults = [];
+  var icon = global.MYRatingIcons.icon;
 
   function mount(container) {
     if (mounted) return;
@@ -16,67 +16,56 @@
     var bar = document.createElement("div");
     bar.className = "myrating-search-bar";
     bar.innerHTML =
-      '<input type="text" class="myrating-search-input" placeholder="课程名 / 教师 / 课程代码" />' +
-      '<button type="button" class="myrating-search-btn">搜索</button>';
+      '<label class="myrating-search-field">' + icon("search") +
+      '<input type="search" class="myrating-search-input" aria-label="课程名、教师或课程代码" placeholder="课程名、教师或课程代码" /></label>' +
+      '<button type="button" class="myrating-search-btn myrating-primary">查询</button>';
 
-    var input = bar.querySelector(".myrating-search-input");
-    var btn = bar.querySelector(".myrating-search-btn");
-    btn.addEventListener("click", function () { doSearch(input.value); });
-    input.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); doSearch(input.value); }
+    els.input = bar.querySelector("input");
+    els.btn = bar.querySelector("button");
+    els.btn.addEventListener("click", function () { doSearch(els.input.value); });
+    els.input.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      e.stopPropagation();
+      doSearch(els.input.value);
     });
 
-    var status = document.createElement("div");
-    status.className = "myrating-search-status";
+    els.status = document.createElement("div");
+    els.status.className = "myrating-search-status";
+    els.status.setAttribute("role", "status");
+    els.list = document.createElement("ul");
+    els.list.className = "myrating-search-list";
+    els.list.setAttribute("aria-label", "查询结果");
+    container.append(bar, els.status, els.list);
+    renderEmpty("查找本轮课程", "直接按回车可查看全部课程");
 
-    var list = document.createElement("ul");
-    list.className = "myrating-search-list";
-
-    container.appendChild(bar);
-    container.appendChild(status);
-    container.appendChild(list);
-
-    els.input = input;
-    els.btn = btn;
-    els.status = status;
-    els.list = list;
-
-    setStatus("输入关键词后回车或点「搜索」即可查询。");
-    renderEmpty();
-
-    // 队列变化时刷新结果行的「已加入」状态（从别处移除/加入也能同步）。
-    if (global.MYRatingQueue && global.MYRatingQueue.onChange) {
-      global.MYRatingQueue.onChange(function () {
-        if (lastResults.length) render(lastResults);
-      });
-    }
+    // Preserve scroll position and keyboard focus when only the queue changes.
+    global.MYRatingQueue.onChange(function () {
+      els.list.querySelectorAll(".myrating-search-add").forEach(reflectAddState);
+    });
   }
 
-  // 每次搜索都强制刷新 data.action（force=true），保证课程/余量为最新。
   function doSearch(keyword) {
+    if (els.btn.disabled) return;
     var kw = String(keyword || "").trim().toLowerCase();
     var Api = global.MYRatingEamsApi;
     if (!Api || !Api.fetchAllLessons) {
-      setStatus("接口模块缺失，无法搜索。", "error");
+      setStatus("课程查询模块未加载，请刷新页面。", "error");
       return;
     }
 
     setLoading(true);
-    setStatus("正在刷新课程数据…");
+    setStatus("正在查询课程…");
+    els.list.replaceChildren();
     Api.fetchAllLessons(true).then(function (cache) {
-      setLoading(false);
       var lessons = cache.lessons || [];
       var filtered = kw ? lessons.filter(function (l) { return matchLesson(l, kw); }) : lessons;
-      lastResults = filtered;
       render(filtered);
-      setStatus("已加载 " + lessons.length + " 门课程" +
-        (kw ? "，匹配 " + filtered.length + " 门" : "") + "。");
+      setStatus(kw ? "找到 " + filtered.length + " 门课程" : "全部课程 · " + lessons.length + " 门");
     }).catch(function (err) {
-      setLoading(false);
-      lastResults = [];
-      renderEmpty();
-      setStatus("搜索失败：" + err.message, "error");
-    });
+      renderEmpty("暂时无法查课", "请确认已登录并进入选课轮次后重试");
+      setStatus("查询失败：" + err.message, "error");
+    }).finally(function () { setLoading(false); });
   }
 
   // 匹配字段：课程名 + 教师 + 课程代码（用户确认）。
@@ -88,17 +77,23 @@
   }
 
   function render(lessons) {
-    els.list.innerHTML = "";
-    if (!lessons.length) { renderEmpty(); return; }
-    lessons.forEach(function (l) { els.list.appendChild(renderRow(l)); });
+    if (!lessons.length) {
+      renderEmpty("没有找到匹配的课程", "试试更短的课名、教师姓名或课程代码");
+      return;
+    }
+    var rows = document.createDocumentFragment();
+    lessons.forEach(function (l) { rows.appendChild(renderRow(l)); });
+    els.list.replaceChildren(rows);
+    els.list.scrollTop = 0;
   }
 
-  function renderEmpty() {
-    els.list.innerHTML = "";
+  function renderEmpty(title, hint) {
     var li = document.createElement("li");
     li.className = "myrating-search-empty";
-    li.textContent = "暂无结果";
-    els.list.appendChild(li);
+    li.innerHTML = icon("search") + "<strong></strong><span></span>";
+    li.querySelector("strong").textContent = title;
+    li.querySelector("span").textContent = hint;
+    els.list.replaceChildren(li);
   }
 
   function renderRow(lesson) {
@@ -113,30 +108,33 @@
     var name = document.createElement("span");
     name.className = "myrating-search-name";
     name.textContent = lesson.name || lesson.id;
+    name.title = name.textContent;
     line1.appendChild(name);
     if (lesson.credits != null) {
       var cred = document.createElement("span");
       cred.className = "myrating-search-cred";
-      cred.textContent = lesson.credits + "学分";
+      cred.textContent = lesson.credits + " 学分";
       line1.appendChild(cred);
     }
     main.appendChild(line1);
 
     var line2 = document.createElement("div");
     line2.className = "myrating-search-line2";
-    var sub = [lesson.teachers, lesson.type].filter(Boolean).join(" · ");
-    line2.textContent = sub;
+    var sub = [lesson.teachers, lesson.type, lesson.code].filter(Boolean).join(" · ");
+    line2.title = line2.textContent = sub;
     main.appendChild(line2);
 
     var line3 = document.createElement("div");
-    line3.className = "myrating-search-line3 myrating-mono";
-    line3.textContent = formatSchedules(lesson.schedules);
+    line3.className = "myrating-search-line3";
+    line3.title = line3.textContent = formatSchedules(lesson.schedules);
     main.appendChild(line3);
 
     var add = document.createElement("button");
     add.type = "button";
     add.className = "myrating-search-add";
-    reflectAddState(add, lesson);
+    add.dataset.lessonId = lesson.id;
+    add.dataset.courseName = lesson.name || lesson.id;
+    reflectAddState(add);
     add.addEventListener("click", function () { onAdd(lesson); });
 
     li.appendChild(main);
@@ -162,15 +160,7 @@
       var occupied = S.getOccupiedSlots(document);
       var conflict = S.findConflicts(slots, occupied);
       if (conflict.hasConflict) {
-        if (D) {
-          D.confirm({
-            title: "时间冲突，无法加入",
-            message: "「" + (lesson.name || lesson.id) + "」与课表上已选课程时间冲突，已禁止加入选课队列。\n" +
-              "冲突课程：" + conflict.conflictNames.join("、") + "\n" +
-              "冲突节次：" + describeHits(conflict.hits),
-            buttons: [{ text: "知道了", value: null, variant: "primary" }]
-          });
-        }
+        if (D) D.showConflict(lesson.name || lesson.id, conflict);
         return;
       }
     }
@@ -179,17 +169,13 @@
     if (D) D.toast("已加入选课队列：" + (lesson.name || lesson.id), "success");
   }
 
-  function reflectAddState(btn, lesson) {
-    var inQueue = global.MYRatingQueue && global.MYRatingQueue.has(lesson.id);
-    if (inQueue) {
-      btn.classList.add("myrating-search-added");
-      btn.textContent = "✓";
-      btn.title = "已在队列（点击移除）";
-    } else {
-      btn.classList.remove("myrating-search-added");
-      btn.textContent = "+";
-      btn.title = "加入选课队列";
-    }
+  function reflectAddState(btn) {
+    var added = global.MYRatingQueue.has(btn.dataset.lessonId);
+    if (btn.getAttribute("aria-pressed") === String(added)) return;
+    btn.setAttribute("aria-pressed", String(added));
+    btn.innerHTML = added ? icon("check") + "已加入" : icon("plus") + "加入";
+    btn.title = (added ? "从队列移除" : "加入选课队列") + " · " + btn.dataset.courseName;
+    btn.setAttribute("aria-label", btn.title);
   }
 
   // 把 {weekday, startUnit, endUnit} 展开成 findConflicts 需要的 [{weekday, unit}]。
@@ -216,16 +202,11 @@
     }).join("；");
   }
 
-  function describeHits(hits) {
-    return hits.map(function (h) {
-      return (WD_TEXT[h.weekday] || ("周" + h.weekday)) + "第" + h.unit + "节";
-    }).join("、");
-  }
-
   function setLoading(on) {
     if (!els.btn) return;
     els.btn.disabled = !!on;
-    els.btn.textContent = on ? "搜索中…" : "搜索";
+    els.list.setAttribute("aria-busy", String(on));
+    els.btn.textContent = on ? "查询中" : "查询";
   }
 
   function setStatus(msg, kind) {

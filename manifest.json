@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SUFE 选课助手 · 锐评 + 一键选课",
-  "description": "上财选课系统增强：教师姓名旁锐评跳转、课程一键加入队列（含时间冲突换课）、悬浮抢课台自动监听余量抢/换课。",
-  "version": "0.4.0",
+  "description": "在上财选课页面查询课程和教师锐评，在悬浮抢课台查课、管理队列、查看余量并执行选课任务。",
+  "version": "0.5.0",
   "permissions": ["storage"],
   "host_permissions": [
     "https://eams.sufe.edu.cn/*",
@@ -21,6 +21,7 @@
         "src/core/schedule.js",
         "src/core/queue.js",
         "src/core/runner.js",
+        "src/ui/icons.js",
         "src/ui/dialog.js",
         "src/ui/search.js",
         "src/ui/inject_buttons.js",

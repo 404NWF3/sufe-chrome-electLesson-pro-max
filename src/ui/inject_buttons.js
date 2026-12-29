@@ -1,96 +1,227 @@
 (function initInjectButtons(global) {
-  // 在「课程列表」每行课程名旁注入「+选课队列」按钮（愿望二）。
-  // 点击：先做时间冲突检测；无冲突直接入队，有冲突弹窗提醒并提供换课/仍加入/取消。
-
-  var BTN_CLASS = "myrating-queue-btn";
-  var MARK_ATTR = "data-myrating-queue-injected";
-  var RUI_MARK = "data-myrating-rui-injected"; // 锐评按钮去重标记
-
-  function ensureDeps() {
-    return global.MYRatingCourseExtract && global.MYRatingSchedule &&
-           global.MYRatingQueue && global.MYRatingDialog;
-  }
+  var icon = global.MYRatingIcons.icon;
+  var queueBound = false;
+  var tooltip;
+  var tooltipTarget;
 
   function injectCourseButtons(root) {
-    if (!ensureDeps()) return;
-    var courses = global.MYRatingCourseExtract.extractAll(root);
-    courses.forEach(function (course) {
-      injectQueueButton(course, root);   // 课程名旁：+选课队列
-      injectCourseRating(course);        // 课程名旁：锐评（查课）
-      injectTeacherRating(course);       // 教师列：锐评（查老师）
+    if (!global.MYRatingCourseExtract || !global.MYRatingQueue) return;
+    if (!queueBound) {
+      queueBound = true;
+      global.MYRatingQueue.onChange(function () { refreshButtons(document); });
+      document.addEventListener("scroll", hideTip, true);
+      window.addEventListener("resize", hideTip);
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") hideTip();
+      });
+    }
+
+    if (tooltipTarget && !tooltipTarget.isConnected) hideTip();
+    decorateFilters(root);
+    global.MYRatingCourseExtract.extractAll(root).forEach(function (course) {
+      injectCourseActions(course, root);
+      injectTeacherRating(course.teacherCellEl);
     });
   }
 
-  // 课程名旁的绿色「+」选课队列按钮。
-  function injectQueueButton(course, root) {
-    if (!course.nameLinkEl) return;
-    if (course.nameLinkEl.getAttribute(MARK_ATTR) === course.lessonId) return;
-    course.nameLinkEl.setAttribute(MARK_ATTR, course.lessonId);
+  // Keep the site's original element, event handlers, form submission and Enter shortcut.
+  function decorateFilters(root) {
+    var body = root.querySelector("#electableLessonList_data");
+    var table = body && body.closest("table");
+    if (!table) return;
+    table.classList.add("myrating-lesson-grid");
+    table.querySelectorAll('tr:not([id^="lesson"])').forEach(function (row) {
+      if (row.closest("table") !== table) return;
+      var inputs = row.querySelectorAll('input:not([type]), input[type="text"], input[type="search"], select');
+      if (!inputs.length && !row.closest("thead")) return;
+      if (inputs.length) row.classList.add("myrating-filter-row");
+      row.querySelectorAll('button, a, input[type="button"], input[type="submit"], input[type="image"], img, [role="button"], .gridfilter').forEach(function (el) {
+        var label = (el.value || el.textContent || "").replace(/\s+/g, "");
+        var hint = [label, el.title, el.alt, el.getAttribute("aria-label"), el.getAttribute("src"), el.className].join(" ");
+        var firstIcon = inputs.length > 1 && row.cells[0] && row.cells[0].contains(el) && el.matches('img, input[type="image"]');
+        if (!firstIcon && !/查询|搜索|查找|search|query|gridfilter/i.test(hint)) return;
+        if (el.matches('img, input[type="image"]') || (!label && !el.querySelector('img, input'))) {
+          el.classList.add("myrating-query-icon");
+          if (el.matches("img[onclick]") && !el.closest("a, button") && !el.hasAttribute("tabindex")) {
+            el.tabIndex = 0;
+            el.setAttribute("role", "button");
+            el.addEventListener("keydown", function (event) {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              event.stopPropagation();
+              el.click();
+            });
+          }
+          if (!el.title) el.title = "查询课程";
+          if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", "查询课程");
+        } else if (/^(查询|搜索|查找)(课程)?$/.test(label)) {
+          el.classList.add("myrating-query-text");
+        }
+      });
+    });
+  }
+
+  function injectCourseActions(course, root) {
+    var link = course.nameLinkEl;
+    if (!link) return;
+    var cell = link.closest("td") || link.parentElement;
+    var group = cell.querySelector(":scope > .myrating-course-actions");
+    var key = course.lessonId + "|" + course.courseName;
+    if (group && group.dataset.course === key) return;
+    if (group) group.remove();
+
+    cell.classList.add("myrating-course-cell");
+    if (!link.title || link.title === link.dataset.myratingTitle) {
+      link.title = course.courseName;
+      link.dataset.myratingTitle = course.courseName;
+    }
+    group = document.createElement("span");
+    group.className = "myrating-control myrating-course-actions";
+    group.dataset.course = key;
+    if (course.courseName) group.appendChild(makeRatingButton([course.courseName], "课程", true));
 
     var btn = document.createElement("button");
     btn.type = "button";
-    btn.className = BTN_CLASS;
-    btn.textContent = "+";
-    btn.title = "将「" + (course.courseName || course.lessonId) + "」加入选课队列";
+    btn.className = "myrating-queue-btn";
+    btn.dataset.lessonId = course.lessonId;
+    btn.dataset.courseName = course.courseName || course.lessonId;
+    reflectState(btn);
+    addTip(btn);
     btn.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
+      hideTip();
       onClick(course, root);
     });
-
-    var host = course.nameLinkEl;
-    if (host.parentNode) host.parentNode.insertBefore(btn, host.nextSibling);
-    reflectState(btn, course.lessonId);
+    group.appendChild(btn);
+    cell.appendChild(group);
   }
 
-  // 锐评按钮：与教师锐评相同的表单（POST results.php，字段 searchterm）。
-  function makeRatingButton(term) {
+  function injectTeacherRating(cell) {
+    if (!cell) return;
+    var control = cell.querySelector(":scope > .myrating-teacher-actions");
+    var names = global.MYRatingNameExtract.extractTeachersFromElement(cell);
+    if (!names.length) {
+      if (control) control.remove();
+      cell.classList.remove("myrating-teacher-cell");
+      return;
+    }
+    if (control && control.dataset.teachers === names.join("|")) return;
+    if (control) control.remove();
+    cell.classList.add("myrating-teacher-cell");
+    control = document.createElement("span");
+    control.className = "myrating-control myrating-teacher-actions";
+    control.dataset.teachers = names.join("|");
+    control.appendChild(makeRatingButton(names, "教师", true));
+    cell.appendChild(control);
+  }
+
+  // One affordance per cell, even when a course has several instructors.
+  function makeRatingButton(names, type, compact) {
     var b = document.createElement("button");
     b.type = "button";
     b.className = "myrating-btn";
-    b.style.marginLeft = "6px";
-    b.textContent = "锐评";
-    b.title = "查看「" + term + "」在上财锐评的评价";
+    b.innerHTML = icon("rating") + (compact ? "" : "锐评" + icon("external"));
+    var multiple = names.length > 1;
+    if (multiple) {
+      b.setAttribute("aria-haspopup", "dialog");
+      b.setAttribute("aria-expanded", "false");
+    } else if (type === "教师") b.dataset.teacher = names[0];
+    var label = multiple ? "选择教师查锐评 · " + names.join("、") : type + "锐评 · " + names[0];
+    b.setAttribute("aria-label", label + (multiple ? "" : "（新标签页）"));
+    b.dataset.tip = label;
+    addTip(b);
     b.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
-      if (global.MYRatingOpen) global.MYRatingOpen.openRating(term, "post");
+      hideTip();
+      if (multiple) chooseTeacher(b, names);
+      else global.MYRatingOpen.openRating(names[0], "post");
     });
     return b;
   }
 
-  // 课程名旁注入「锐评」（按课程名查）。顺序：课程名 → 锐评 → +队列。
-  function injectCourseRating(course) {
-    var link = course.nameLinkEl;
-    if (!link || !course.courseName) return;
-    if (link.getAttribute(RUI_MARK) === "1") return;
-    link.setAttribute(RUI_MARK, "1");
-    var b = makeRatingButton(course.courseName);
-    if (link.parentNode) link.parentNode.insertBefore(b, link.nextSibling);
+  function positionAt(el, btn, preferAbove) {
+    var r = btn.getBoundingClientRect();
+    var above = preferAbove ? r.top >= el.offsetHeight + 12 : r.bottom + el.offsetHeight + 12 > window.innerHeight;
+    var x = r.left + (r.width - el.offsetWidth) / 2;
+    var y = above ? r.top - el.offsetHeight - 6 : r.bottom + 6;
+    el.style.left = Math.max(6, Math.min(x, window.innerWidth - el.offsetWidth - 6)) + "px";
+    el.style.top = Math.max(6, Math.min(y, window.innerHeight - el.offsetHeight - 6)) + "px";
   }
 
-  // 教师列注入「锐评」（按教师名查）；多教师拆分后各生成一个。
-  function injectTeacherRating(course) {
-    var cell = course.teacherCellEl;
-    if (!cell) return;
-    if (cell.getAttribute(RUI_MARK) === "1") return;
-    var splitter = global.MYRatingNameExtract && global.MYRatingNameExtract.splitTeacherNames;
-    var names = splitter ? splitter(cell.textContent || "") : [];
-    if (!names.length) return;
-    cell.setAttribute(RUI_MARK, "1");
-    names.forEach(function (n) { cell.appendChild(makeRatingButton(n)); });
-  }
-
-  function reflectState(btn, lessonId) {
-    if (global.MYRatingQueue.has(lessonId)) {
-      btn.classList.add("myrating-queue-btn-added");
-      btn.textContent = "✓";
-      btn.title = "已在选课队列（点击可移除）";
-    } else {
-      btn.classList.remove("myrating-queue-btn-added");
-      btn.textContent = "+";
-      btn.title = "加入选课队列";
+  function chooseTeacher(btn, names) {
+    var menu = document.createElement("div");
+    menu.className = "myrating-teachers";
+    menu.setAttribute("popover", "auto");
+    menu.setAttribute("role", "dialog");
+    menu.setAttribute("aria-label", "选择教师查锐评");
+    menu.innerHTML = "<strong>选择教师查锐评</strong>";
+    names.forEach(function (name) {
+      var entry = document.createElement("button");
+      entry.type = "button";
+      entry.textContent = name;
+      entry.insertAdjacentHTML("beforeend", icon("external"));
+      entry.addEventListener("click", function () {
+        menu.hidePopover();
+        global.MYRatingOpen.openRating(name, "post");
+      });
+      menu.appendChild(entry);
+    });
+    document.body.appendChild(menu);
+    btn.setAttribute("aria-expanded", "true");
+    menu.addEventListener("toggle", function (e) {
+      if (e.newState !== "closed") return;
+      btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
+      menu.remove();
+    });
+    function dismiss(event) {
+      if (event.target !== menu && menu.matches(":popover-open")) menu.hidePopover();
     }
+    document.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    menu.showPopover();
+    positionAt(menu, btn, false);
+    menu.querySelector("button").focus({ preventScroll: true });
+  }
+
+  // The grid clips its cells. Place hints outside the table without altering column widths.
+  function addTip(btn) {
+    function show() {
+      if (btn.getAttribute("aria-expanded") === "true") return;
+      if (!tooltip) {
+        tooltip = document.createElement("div");
+        tooltip.className = "myrating-tip";
+        tooltip.setAttribute("aria-hidden", "true");
+        document.body.appendChild(tooltip);
+      }
+      tooltipTarget = btn;
+      tooltip.textContent = btn.dataset.tip;
+      tooltip.hidden = false;
+      positionAt(tooltip, btn, true);
+    }
+    btn.addEventListener("pointerenter", function (e) { if (e.pointerType !== "touch") show(); });
+    btn.addEventListener("pointerleave", hideTip);
+    btn.addEventListener("focus", function () { if (btn.matches(":focus-visible")) show(); });
+    btn.addEventListener("blur", hideTip);
+  }
+
+  function hideTip() {
+    if (tooltip) tooltip.hidden = true;
+    tooltipTarget = null;
+  }
+
+  function reflectState(btn) {
+    var added = global.MYRatingQueue.has(btn.dataset.lessonId);
+    if (btn.getAttribute("aria-pressed") === String(added)) return;
+    btn.classList.toggle("myrating-queue-btn-added", added);
+    btn.setAttribute("aria-pressed", String(added));
+    btn.innerHTML = icon(added ? "check" : "plus");
+    btn.dataset.tip = (added ? "从队列移除" : "加入选课队列") + " · " + btn.dataset.courseName;
+    btn.setAttribute("aria-label", btn.dataset.tip);
+    if (btn === tooltipTarget) hideTip();
   }
 
   function onClick(course, root) {
@@ -102,14 +233,13 @@
         title: "已在队列",
         message: "「" + (course.courseName || course.lessonId) + "」已经在选课队列中。是否移除？",
         buttons: [
-          { text: "移除", value: "remove", variant: "danger" },
-          { text: "保留", value: null, variant: "default" }
+          { text: "保留", value: null, variant: "default" },
+          { text: "移除", value: "remove", variant: "danger" }
         ]
       }).then(function (v) {
         if (v === "remove") {
           Q.remove(course.lessonId);
           D.toast("已从队列移除", "info");
-          refreshButtons(root);
         }
       });
       return;
@@ -118,41 +248,21 @@
     var conflict = global.MYRatingSchedule.checkRowConflict(course.rowEl, root);
 
     if (conflict.hasConflict) {
-      // 与课表时间冲突 → 禁止加入，并说明冲突原因。
-      D.confirm({
-        title: "时间冲突，无法加入",
-        message: "「" + (course.courseName || course.lessonId) + "」与课表上已选课程时间冲突，已禁止加入选课队列。\n" +
-          "冲突课程：" + conflict.conflictNames.join("、") + "\n" +
-          "冲突节次：" + describeHits(conflict.hits),
-        buttons: [{ text: "知道了", value: null, variant: "primary" }]
-      });
+      D.showConflict(course.courseName || course.lessonId, conflict);
       return;
     }
 
     Q.add({ electId: course.lessonId, electName: course.courseName, type: "elect" });
     D.toast("已加入选课队列：" + (course.courseName || course.lessonId), "success");
-    refreshButtons(root);
-  }
-
-  function describeHits(hits) {
-    var WD = ["", "周一", "周二", "周三", "周四", "周五", "周六", "周日"];
-    return hits.map(function (h) {
-      return (WD[h.weekday] || ("周" + h.weekday)) + "第" + h.unit + "节";
-    }).join("、");
   }
 
   function refreshButtons(root) {
-    var scope = (root && root.querySelectorAll) ? root : document;
-    var btns = scope.querySelectorAll("." + BTN_CLASS);
-    Array.prototype.forEach.call(btns, function (btn) {
-      var link = btn.previousSibling;
-      var lessonId = link && link.getAttribute ? link.getAttribute(MARK_ATTR) : null;
-      if (lessonId) reflectState(btn, lessonId);
-    });
+    (root || document).querySelectorAll(".myrating-queue-btn").forEach(reflectState);
   }
 
   global.MYRatingInjectButtons = {
     injectCourseButtons: injectCourseButtons,
+    makeRatingButton: makeRatingButton,
     refreshButtons: refreshButtons
   };
 })(window);

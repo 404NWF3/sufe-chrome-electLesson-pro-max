@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'none'; connect-src 'self'">
+  <title>选课助手 · 本地界面回归</title>
+  <style>
+    body { font: 14px system-ui; padding: 16px; }
+    table { border-collapse: collapse; table-layout: fixed; width: 640px; }
+    th, td { border: 1px solid blue; overflow: hidden; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <h1>本地界面回归</h1>
+  <p id="summary" role="status">测试中</p>
+  <ol id="checks"></ol>
+  <table id="electableLessonList">
+    <colgroup><col style="width:144px"><col style="width:136px"><col><col></colgroup>
+    <thead>
+      <tr><th><input type="submit" value="查询"></th><th><input type="text"></th><th><input type="text"></th><th></th></tr>
+      <tr><th>课程序号</th><th>课程名称</th><th>教师</th><th>时间安排</th></tr>
+    </thead>
+    <tbody id="electableLessonList_data">
+      <tr id="lesson410001"><td>0100</td><td><a href="#allTeachTaskSearch!info.action">信息图表中的数据可视化</a></td><td>陈明</td><td>周三 1-2节</td></tr>
+      <tr id="lesson410002"><td>0101</td><td><a href="#allTeachTaskSearch!info.action">随机过程</a></td><td>王林<br>林雨</td><td>周一 1-2节</td></tr>
+    </tbody>
+  </table>
+  <table id="courseTable"><tr><td class="electableCell defaultElected" unit="1" weekday="1">宏观经济学</td></tr></table>
+  <table><tr><td>教师</td><td class="content teacher" colspan="5">李华</td></tr></table>
+  <button id="unrelated">查询</button>
+  <script src="ui.js"></script>
+</body>
+</html>

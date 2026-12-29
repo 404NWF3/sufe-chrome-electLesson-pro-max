@@ -26,7 +26,7 @@
     if (!rawText) return "";
     var text = String(rawText).replace(LEADING_TEACHER_LABEL_REGEX, "");
     text = text.replace(BRACKET_CONTENT_REGEX, "");
-    text = text.replace(MULTI_SPACE_REGEX, " ").trim();
+    text = text.replace(/[^\S\n]+/g, " ").trim();
     return text;
   }
 
@@ -57,7 +57,7 @@
     if (!hasChinese && !hasLatin) return false;
 
     var normalized = text.replace(MULTI_SPACE_REGEX, "").trim();
-    if (normalized.length < 2) return false;
+    if (normalized.length < 2 || /^(授课教师|任课教师|教师|老师)[:：]?$/.test(normalized)) return false;
 
     for (var i = 0; i < IGNORE_TOKENS.length; i += 1) {
       if (text.indexOf(IGNORE_TOKENS[i]) !== -1) return false;
@@ -70,11 +70,11 @@
   function extractTeachersFromElement(element) {
     if (!element || element.nodeType !== 1) return [];
 
-    var text = (element.innerText || element.textContent || "").trim();
-    if (!text) return [];
-
-    // Avoid re-parsing our own UI text.
-    text = text.replace(/锐评/g, "").trim();
+    // Avoid reading rendered line wraps or button labels as part of a teacher's name.
+    var text = Array.from(element.childNodes).map(function (child) {
+      if (child.nodeType === 1 && child.classList.contains("myrating-control")) return "";
+      return child.nodeName === "BR" ? "\n" : child.textContent;
+    }).join("").trim();
     if (!text) return [];
 
     var names = splitTeacherNames(text);
@@ -90,7 +90,7 @@
 
     return Array.prototype.filter.call(nodes, function (el) {
       if (!el || !el.textContent) return false;
-      if (el.closest(".myrating-control")) return false;
+      if (el.closest(".myrating-control, .myrating-panel, .myrating-modal, .myrating-teachers")) return false;
       // 选课列表行（tr#lessonNNN）的教师/课程锐评由 inject_buttons 统一处理，避免重复注入。
       if (el.closest && el.closest('tr[id^="lesson"]')) return false;
       var text = el.textContent.trim();
